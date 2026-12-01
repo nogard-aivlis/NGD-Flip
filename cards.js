@@ -57,4 +57,4 @@ export function emptyCardSVG(extraClass = '') {
 }
 
 // 名前の横の王冠（現状一番強い人）。画像は img/crown.webp
-export const CROWN_SVG = '<img class="crown" src="img/crown.webp" alt="現在トップ" draggable="false">';
+export const CROWN_SVG = '<img class="crown" style="position:absolute" src="img/crown.webp" alt="現在トップ" draggable="false">';

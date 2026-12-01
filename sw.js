@@ -1,5 +1,5 @@
 // オフライン対応。キャッシュを先に返し、裏で最新を取りに行く（更新は次回起動時に反映）
-const CACHE = 'ngd-flip-v30';
+const CACHE = 'ngd-flip-v33';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'logic.js', 'cards.js',
   'manifest.webmanifest', 'fonts/abril-fatface-400.woff2', 'img/btn.webp', 'img/confetti.webp', 'img/corner-gold.webp', 'img/corner-green.webp', 'img/rays.webp', 'img/spark-big.webp', 'img/spark-small.webp', 'img/crown.webp', 'img/bg.webp', 'img/cardback.webp', 'img/btn-pressed.webp', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -7,7 +7,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      const fetching = fetch(req).then((res) => {
+      const fetching = fetch(req, { cache: 'no-cache' }).then((res) => {
         if (res.ok) cache.put(req, res.clone());
         return res;
       }).catch(() => cached);

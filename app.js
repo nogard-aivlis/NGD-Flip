@@ -111,9 +111,12 @@ function renderSeat(i) {
   const isWin = !holding && state.winners.includes(i);
   const dark = darkSeats(state).includes(i);
   const hand = state.hands[i];
-  // 豪華背景: PRE FLOP〜TURNの間だけ（RIVERで通常に戻り、勝者が豪華背景＋WINになる）
+  // 緑の背景＋角飾り: PRE FLOP（フロップが開き切るまで）はプレミアハンドの人、
+  // フロップが開いて役が決まってからTURNまでは、今いちばん強い人（王冠の人）。RIVERでは消え、勝者がWINになる
   const chance = inGame && !dark && !isWin ? analysis.chances[i] : null;
-  const premium = !chance && inGame && !dark && state.phase !== 'river' && state.players.includes(i) && isPremium(hand);
+  const preflopView = state.phase === 'preflop' || (holding && state.phase === 'flop');
+  const greenOk = !chance && inGame && !dark && state.players.includes(i) && hand;
+  const premium = greenOk && (preflopView ? isPremium(hand) : (state.phase === 'flop' || state.phase === 'turn') && analysis.leaders.includes(i));
   const showHand = hand && (inGame ? state.players.includes(i) : isWin);
 
   const info = inGame && !dark && hand ? analysis.infos[i] : null;

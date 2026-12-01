@@ -197,6 +197,10 @@ html, body {
 
 #app.narrow .seat .name { --nbase: 20px; line-height: 26px; height: 26px; }
 /* 王冠: 折りたたみ時は名前の下、カードの上の中央 */
+/* 豪華／WIN／チャンスの席に付く position:relative に負けないよう、王冠は常に絶対配置（場所を取らない） */
+#app .seat > .crown { position: absolute; z-index: 3; }
+/* 展開時、角飾りのある席(WIN・プレミア)は名前を少し下げる（見た目だけ。カードの大きさには影響させない） */
+#app:not(.narrow) .seat.win .name, #app:not(.narrow) .seat.premium .name { position: relative; top: 4px; }
 #app.narrow .seat > .crown { top: 29px; right: auto; left: 50%; width: 34px; height: 27px; transform: translateX(-50%); }
 #app.narrow .seat .hand-name { height: 28px; line-height: 28px; font-size: min(20px, 9.4cqw); }
 #app.narrow .seat .win-badge { font-size: 40px; }
@@ -269,7 +273,7 @@ html, body {
 }
 
 /* 金色の枠の内側に収める */
-.seat.win .hand, .seat.premium .hand { padding: 0 5px; }
+.seat.win .hand, .seat.premium .hand { padding: 0 1px; } /* 通常席とほぼ同じ大きさに（金／緑の枠は内側6pxなのでほぼ触れない） */
 
 /* ---- 角飾り: 勝者席=金 / プレミアハンド席=緑 ---- */
 .seat.premium > :not(.fx) { position: relative; z-index: 1; }
