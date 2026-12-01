@@ -256,7 +256,8 @@ html, body {
 .squeeze.river.from-bottom .face { animation-name: reveal-up; }
 .squeeze.river.from-top .face { animation-name: reveal-down; }
 .squeeze.river.gray .face { animation: reveal-down 5.85s linear forwards, gray-off 5.85s linear forwards; }
-@keyframes gray-off { 0%, 94% { filter: grayscale(1) contrast(1.05); } 100% { filter: none; } }
+/* めくり中: 地は黒に近い濃い灰色、数字とスートはすべて同じ薄い灰色（スペードの黒でスートが分からないように） */
+@keyframes gray-off { 0%, 94% { filter: url(#grayflat); } 100% { filter: none; } }
 @keyframes reveal-up   { 0% { clip-path: inset(100% 0 0 0); } 92.3% { clip-path: inset(25% 0 0 0); } 100% { clip-path: inset(0 0 0 0); } }
 @keyframes reveal-down { 0% { clip-path: inset(0 0 100% 0); } 92.3% { clip-path: inset(0 0 25% 0); } 100% { clip-path: inset(0 0 0 0); } }
 

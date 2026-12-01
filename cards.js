@@ -20,6 +20,7 @@ const SERIF = "'Abril Fatface', Georgia, 'Times New Roman', serif";
 export const DEFS_SVG = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 ${SUIT_GRAD.map(([a, b], i) => `<linearGradient id="sg${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')}
 ${SUIT_SHAPES.map((d, i) => `<clipPath id="sc${i}">${d}</clipPath>`).join('')}
+<filter id="grayflat" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%"><feColorMatrix type="matrix" values=".3 .59 .11 0 0  .3 .59 .11 0 0  .3 .59 .11 0 0  0 0 0 1 0"/><feComponentTransfer><feFuncR type="discrete" tableValues=".86 .86 .86 .86 .86 .86 .86 .86 .13 .13"/><feFuncG type="discrete" tableValues=".86 .86 .86 .86 .86 .86 .86 .86 .13 .13"/><feFuncB type="discrete" tableValues=".86 .86 .86 .86 .86 .86 .86 .86 .13 .13"/></feComponentTransfer></filter>
 <clipPath id="bkclip"><rect x="1.5" y="1.5" width="97" height="137" rx="10"/></clipPath>
 <linearGradient id="cardface" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f0ebdd"/></linearGradient>
 </defs></svg>`;
