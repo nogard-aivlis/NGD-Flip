@@ -184,10 +184,10 @@ ok('折りたたみ時(4席)は後ろの席を参加扱いにしない', () => {
 });
 
 // --- 名前の幅 ---
-ok('全角4文字', () => assert.equal(clampName('あいうえお'), 'あいうえ'));
-ok('半角8文字', () => assert.equal(clampName('abcdefghij'), 'abcdefgh'));
-ok('混在', () => assert.equal(clampName('あaいbうcえd'), 'あaいbう'));
-ok('半角カナは半角扱い', () => assert.equal(clampName('ｱｲｳｴｵｶｷｸｹ'), 'ｱｲｳｴｵｶｷｸ'));
+ok('全角7文字', () => assert.equal(clampName('あいうえおかきく'), 'あいうえおかき'));
+ok('半角14文字', () => assert.equal(clampName('abcdefghijklmnopq'), 'abcdefghijklmn'));
+ok('混在', () => assert.equal(clampName('あaいbうcえdおeかfきg'), 'あaいbうcえdお'));
+ok('半角カナは半角扱い', () => assert.equal(clampName('ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿ'), 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾ'));
 ok('前後の空白は除去', () => assert.equal(clampName('  ab '), 'ab'));
 
 // --- 名前一覧 ---

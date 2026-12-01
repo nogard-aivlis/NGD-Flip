@@ -71,12 +71,16 @@ html, body {
 }
 .seat .name {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK JP", monospace;
-  font-size: 17px; line-height: 22px; height: 22px; flex: none;
+  --nbase: 17px;
+  /* 長い名前は席の幅に収まるまで文字を小さくする */
+  font-size: min(var(--nbase), calc((100cqw - 10px) / var(--em, 4)));
+  line-height: 22px; height: 22px; flex: none;
   display: flex; justify-content: center; align-items: center; gap: 4px;
   white-space: nowrap; overflow: hidden;
   font-weight: 600;
 }
-.seat .name .crown { width: 27px; height: 22px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+/* 王冠: 展開時は右上寄り、カードと枠の間（角飾りに被らない位置） */
+.seat > .crown { position: absolute; top: 30px; right: 14px; width: 28px; height: 23px; object-fit: contain; z-index: 3; pointer-events: none; transform: rotate(10deg); filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
 /* カードの下: 今できている役 */
 .seat .hand-name {
   flex: none; height: 22px; line-height: 22px; text-align: center; white-space: nowrap; overflow: hidden;
@@ -191,8 +195,9 @@ html, body {
 #main-btn.pressing::after { transform: scaleX(1); transition: transform .7s linear; }
 #main-btn[hidden] { display: block; visibility: hidden; }
 
-#app.narrow .seat .name { font-size: 20px; line-height: 26px; height: 26px; }
-#app.narrow .seat .name .crown { width: 32px; height: 26px; }
+#app.narrow .seat .name { --nbase: 20px; line-height: 26px; height: 26px; }
+/* 王冠: 折りたたみ時は名前の下、カードの上の中央 */
+#app.narrow .seat > .crown { top: 29px; right: auto; left: 50%; width: 34px; height: 27px; transform: translateX(-50%); }
 #app.narrow .seat .hand-name { height: 28px; line-height: 28px; font-size: min(20px, 9.4cqw); }
 #app.narrow .seat .win-badge { font-size: 40px; }
 #app.narrow .seat .remove { width: 52px; height: 52px; font-size: 28px; }

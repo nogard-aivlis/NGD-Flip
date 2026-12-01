@@ -1,6 +1,6 @@
 import {
   SEATS, initialState, advance, buttonKind, visibleBoardCount, darkSeats,
-  clampName, isPremium, drawChances, hasFlushOrSFDraw, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
+  clampName, nameEm, isPremium, drawChances, hasFlushOrSFDraw, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
 } from './logic.js';
 import { cardSVG, backSVG, emptyCardSVG, CROWN_SVG, DEFS_SVG } from './cards.js';
 
@@ -118,7 +118,7 @@ function renderSeat(i) {
 
   const info = inGame && !dark && hand ? analysis.infos[i] : null;
   const crown = info && analysis.leaders.includes(i);
-  let inner = `<div class="name"><span>${esc(name)}</span>${crown ? CROWN_SVG : ''}</div>`;
+  let inner = `<div class="name" style="--em:${nameEm(name).toFixed(2)}"><span>${esc(name)}</span></div>${crown ? CROWN_SVG : ''}`;
   if (!inGame && !showHand) {
     inner += `<div class="body-init"><button class="remove" data-remove="${i}" aria-label="削除">×</button></div>`;
   } else {
@@ -206,7 +206,7 @@ function renderModal() {
       html = panel('新規追加',
         `<div class="form">
            <input id="name-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
-                  placeholder="名前（全角4文字／半角8文字）" value="${esc(view.value || '')}">
+                  placeholder="名前（全角7文字／半角14文字）" value="${esc(view.value || '')}">
            <div class="error">${esc(view.error || '')}</div>
            <div class="row"><button class="item" data-act="back-select">戻る</button>
                             <button class="item accent" data-act="submit-name">決定</button></div>
@@ -288,7 +288,7 @@ $modal.addEventListener('click', (e) => {
   }
 });
 
-// 名前入力: 全角4文字／半角8文字を超える分は入力できない
+// 名前入力: 全角7文字／半角14文字を超える分は入力できない
 $modal.addEventListener('input', (e) => {
   if (e.target.id !== 'name-input' || e.isComposing) return;
   const clamped = clampName(e.target.value, false);

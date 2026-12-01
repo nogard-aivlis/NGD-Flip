@@ -412,15 +412,22 @@ export function isPremium(hand) {
   return a === 14 && (b === 13 || b === 12);   // AK, AQ（スートは問わない）
 }
 
-/* ---------- 名前の幅制限（全角4文字／半角8文字） ---------- */
+/* ---------- 名前の幅制限（全角7文字／半角14文字） ---------- */
 
-export const NAME_MAX_WIDTH = 8;
+export const NAME_MAX_WIDTH = 14;
 
 function charWidth(ch) {
   const c = ch.codePointAt(0);
   // 半角: ASCII・半角カナ
   if (c <= 0x7e || (c >= 0xff61 && c <= 0xff9f)) return 1;
   return 2;
+}
+
+// 表示に必要な幅（em）。席の幅に合わせて文字サイズを縮めるのに使う
+export function nameEm(name) {
+  let em = 0;
+  for (const ch of name) em += charWidth(ch) === 1 ? 0.62 : 1.02;
+  return Math.max(em, 1);
 }
 
 // 幅が超えた部分は切り捨てる（入力中は trim=false で前後の空白を残す）
