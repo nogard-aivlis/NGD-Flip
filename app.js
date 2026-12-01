@@ -124,7 +124,7 @@ function renderSeat(i) {
   if (isWin) inner = WIN_FX + inner;
   else if (chance) inner = CHANCE_FX + inner;
   else if (premium) inner = CORNERS + inner;
-  return `<div class="seat${isWin ? ' win' : ''}${chance ? ' chance' : ''}${chance && chance.type === 'MONSTER' ? ' monster' : ''}${premium ? ' premium' : ''}${dark ? ' dark' : ''}" data-seat="${i}">${inner}</div>`;
+  return `<div class="seat${isWin ? ' win' : ''}${chance ? ' chance' : ''}${chance && chance.type === 'MONSTER' ? ' monster' : ''}${chance && chance.type === 'SFD' ? ' sfd' : ''}${premium ? ' premium' : ''}${dark ? ' dark' : ''}" data-seat="${i}">${inner}</div>`;
 }
 
 // 勝者が決まった瞬間に金の粒を1回だけ降らせる

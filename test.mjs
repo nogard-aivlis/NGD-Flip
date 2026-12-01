@@ -453,4 +453,39 @@ ok('2人ともドロー: 勝てるほうだけに出る', () => {
   assert.equal(r[0].type, 'OESD'); assert.equal(r[1].type, 'FD'); assert.equal(r[2], undefined);
 });
 
+// --- FDとストレートドローが両方あるとき: 片方が(専用の札で)勝てないなら、もう片方だけを表示 ---
+ok('例: ストレートを引いても勝てない → FD扱い(ブロードウェイ済みの相手)', () => {
+  const r = drawChances({ 0: cards('Ah Kh'), 1: cards('9h 3d') }, [0, 1], cards('As Td Jd Qd'));
+  assert.equal(r[0], undefined); assert.equal(r[1].type, 'FD'); assert.equal(r[1].label, 'FDチャンス！'); assert.equal(r[1].outs, 9);
+});
+ok('FD+GSSDだが、ストレートの札は相手と同じストレートになるだけ → FD', () => {
+  const r = drawChances({ 0: cards('2s 3d'), 1: cards('3s 4c'), 2: cards('Jh 4d') }, [0, 1, 2], cards('Qc 9c Td Kc'));
+  assert.equal(r[1].type, 'FD'); assert.equal(r[1].outs, 9); assert.equal(r[2], undefined);
+});
+ok('逆: フラッシュ側が(相手の上位フラッシュ目で)勝てない → ストレート扱い', () => {
+  const r = drawChances({ 0: cards('Td Ah'), 1: cards('7c 9d'), 2: cards('2c 2h') }, [0, 1, 2], cards('6h 3d Kd 4d'));
+  assert.equal(r[1].type, 'GSSD'); assert.equal(r[1].label, 'GSSDチャンス！'); assert.equal(r[1].outs, 3);
+});
+ok('両方の専用の札で勝てるならモンスター(従来どおり)', () => {
+  const r = dc('9s 8s', 'Kd Kc', 'Ks 7s 6d');
+  assert.equal(r[0].type, 'MONSTER');
+});
+
+// --- ストフラドロー: ストレートフラッシュ(ロイヤル含む)でしか勝てない ---
+ok('SFD: 相手が上位フラッシュ済み、勝てるのは8♠(ストレートフラッシュ)だけ', () => {
+  const r = drawChances({ 0: cards('Ad 6s'), 1: cards('3s Ks') }, [0, 1], cards('Ts 9s 7s Qc'));
+  assert.equal(r[0].type, 'SFD'); assert.equal(r[0].label, 'ストフラドロー！'); assert.equal(r[0].outs, 1); assert.equal(r[1], undefined);
+});
+ok('SFD: ロイヤルフラッシュでしか勝てない(相手はフルハウス済み)', () => {
+  const r = drawChances({ 0: cards('As Ks'), 1: cards('Qd Qc') }, [0, 1], cards('Qs Js 2d 2h'));
+  assert.equal(r[0].type, 'SFD'); assert.equal(r[0].outs, 1);
+});
+ok('SFにならない重なり(8♦/K♦はフラッシュで勝つだけ)はSFDではない', () => {
+  const r = drawChances({ 0: cards('Ah Kh'), 1: cards('9h 3d') }, [0, 1], cards('As Td Jd Qd'));
+  assert.equal(r[1].type, 'FD');
+});
+ok('SFのほかにも勝てる札があればSFDではない(通常のモンスター)', () => {
+  const r = dc('9s 8s', 'Kd Kc', 'Ks 7s 6d'); assert.equal(r[0].type, 'MONSTER');
+});
+
 console.log(`OK: ${passed} tests passed`);

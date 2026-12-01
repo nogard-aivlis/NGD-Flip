@@ -268,6 +268,7 @@ export const DRAW_LABELS = {
   GSSD: 'GSSDチャンス！',
   DBB: 'ダブルベリーチャンス！',
   MONSTER: 'モンスタードロー！', // FDとストレートドローが重なっている
+  SFD: 'ストフラドロー！', // ストレートフラッシュ(ロイヤル含む)でしか勝てない
 };
 
 // 次の1枚でストレートが完成するランク（A=1/14）。すでにストレートがある時は null
@@ -305,7 +306,7 @@ function straightDrawType(has, outs) {
 
 // 現在負けている人が、特定のドローを引いたら単独で勝てるか。
 // hands: { 席: [c,c] }, players: 席の配列, board: 見えているボード(3枚=FLOP / 4枚=TURN)
-// 返り値: { 席: { type, label, outs(勝てる札の枚数) } }（FDとストレートドローが重なれば type は MONSTER）（チャンスのある席だけ）
+// 返り値: { 席: { type, label, outs(勝てる札の枚数) } }（FDとストレートドローが重なれば MONSTER、ストレートフラッシュでしか勝てなければ SFD）（チャンスのある席だけ）
 export function drawChances(hands, players, board) {
   const result = {};
   if (board.length !== 3 && board.length !== 4) return result;
@@ -329,31 +330,51 @@ export function drawChances(hands, players, board) {
   for (const p of players) {
     if (current[p] === top) continue; // 今トップなら対象外
     const all = [...hands[p], ...board];
-    const found = {}; // type -> 勝てる札(key)の集合
-
     // フラッシュドロー: 同じスートがちょうど4枚で、ハンドのカードを1枚以上使っている
+    let fdSuit = -1;
+    let fdWin = [];
     for (let s = 0; s < 4; s++) {
       const same = all.filter((c) => c.s === s);
       if (same.length === 4 && hands[p].some((c) => c.s === s)) {
-        const w = deck.filter((c) => c.s === s && wins(p, c)).map(key);
-        if (w.length) found.FD = new Set(w);
+        fdSuit = s;
+        fdWin = deck.filter((c) => c.s === s && wins(p, c));
       }
     }
     // ストレートドロー
+    let stType = null;
+    let stWin = [];
+    let isStOut = () => false;
     const st = straightOuts(all);
     if (st && st.outs.size > 0) {
-      const type = straightDrawType(st.has, st.outs);
-      if (type) {
-        const isOut = (c) => st.outs.has(c.r) || (c.r === 14 && st.outs.has(1));
-        const w = deck.filter((c) => isOut(c) && wins(p, c)).map(key);
-        if (w.length) found[type] = new Set(w);
+      stType = straightDrawType(st.has, st.outs);
+      if (stType) {
+        isStOut = (c) => st.outs.has(c.r) || (c.r === 14 && st.outs.has(1));
+        stWin = deck.filter((c) => isStOut(c) && wins(p, c));
       }
     }
-    const types = Object.keys(found);
-    if (!types.length) continue;
-    // 複数のドローが重なる(FD＋ストレートドロー)ならモンスタードロー。勝てる札は重複なしで数える
-    const type = types.length >= 2 ? 'MONSTER' : types[0];
-    const outs = new Set(types.flatMap((t) => [...found[t]])).size;
+    if (!fdWin.length && !stWin.length) continue;
+
+    // 勝てる札がすべてストレートフラッシュ(ロイヤル含む)になる札だけ → 特殊演出
+    const isSF = (c) => categoryOf(evaluate7([...hands[p], ...board, c])) === 8;
+    const sfOnly = [...fdWin, ...stWin].every(isSF);
+
+    let type;
+    if (sfOnly) {
+      type = 'SFD';
+    } else if (fdWin.length && stWin.length) {
+      // 両方のドローで勝てる札がある。ただしフラッシュのスートの札は、ストレート側の札でもある(ストレートフラッシュ目)。
+      // 片方の「専用の札」(もう片方を完成させない札)で勝てないドローは、判定に使わない
+      const fdOnly = fdWin.filter((c) => !isStOut(c));
+      const stOnly = stWin.filter((c) => c.s !== fdSuit);
+      if (fdOnly.length && stOnly.length) type = 'MONSTER';
+      else if (fdOnly.length) type = 'FD';
+      else if (stOnly.length) type = stType;
+      else type = 'MONSTER'; // 勝てるのが両方を同時に完成させる札だけ
+    } else {
+      type = fdWin.length ? 'FD' : stType;
+    }
+    // 勝てる札は重複なしで数える
+    const outs = new Set([...fdWin, ...stWin].map(key)).size;
     result[p] = { type, label: DRAW_LABELS[type], outs };
   }
   return result;
