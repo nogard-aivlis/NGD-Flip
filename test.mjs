@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   newDeck, shuffle, evaluate7, eval5, categoryOf, findWinners, initialState,
   advance, buttonKind, visibleBoardCount, darkSeats, clampName, clearWin, toInit,
-  isPremium, analyze, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
+  isPremium, analyze, drawChances, straightDrawInfo, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
 } from './logic.js';
 
 // "As Kh 7d 7c 2s" のような文字列からカードを作る（S=0 H=1 D=2 C=3）
@@ -377,6 +377,80 @@ ok('フォーカードに使わない添え札のハンドは強調しない', (
 ok('ストレートフラッシュ: 使うハンドだけ強調', () => {
   const r = analyze(cards('5h 2c 9h 8h 7h 6h Kd'));
   assert.equal(r.name, 'ストレートフラッシュ'); assert.deepEqual(r.madeHole, [true, false]);
+});
+
+
+// --- ドローのチャンス ---
+const dc = (h0, h1, board) => drawChances({ 0: cards(h0), 1: cards(h1) }, [0, 1], cards(board));
+ok('FD: 負けていてスートを引けば勝つ', () => {
+  const r = dc('As 5s', '9h 9d', 'Ks 7s 2h');
+  assert.equal(r[0].type, 'FD'); assert.equal(r[0].label, 'FDチャンス！'); assert.equal(r[0].outs, 9); assert.equal(r[1], undefined);
+});
+ok('OESD', () => { const r = dc('8h 7d', 'Ac Ad', '6s 5c Kh'); assert.equal(r[0].type, 'OESD'); assert.equal(r[0].outs, 8); });
+ok('GSSD', () => { const r = dc('8h 7d', 'Ac Ad', '5c 4s Kh'); assert.equal(r[0].type, 'GSSD'); assert.equal(r[0].outs, 4); });
+ok('ダブルベリーバスター', () => { const r = dc('4h 8d', 'Ac Ad', '6s 7c Th'); assert.equal(r[0].type, 'DBB'); assert.equal(r[0].outs, 8); });
+ok('A234は片側だけなのでGSSD(5のみ・4枚)', () => { const r = dc('4h 3d', 'Kc Kd', 'As 2c 9h'); assert.equal(r[0].type, 'GSSD'); assert.equal(r[0].outs, 4); });
+ok('JQKA: Tのみ(4枚)でGSSD', () => { const r = dc('Ah Kd', '2c 2d', 'Qs Jc 5h'); assert.equal(r[0].type, 'GSSD'); assert.equal(r[0].outs, 4); });
+ok('今トップの席は対象外(負けている側だけに出る)', () => { const r = dc('Ah Ad', '8h 7d', '6s 5c Kh'); assert.equal(r[0], undefined); assert.equal(r[1].type, 'OESD'); });
+ok('どちらもドローなし → なし', () => assert.deepEqual(dc('Ah Ad', 'Kh Kd', '6s 2c 9h'), {}));
+ok('完成しても勝てない(クアッズに負ける)なら対象外', () => assert.deepEqual(dc('As 5s', 'Kd Kc', 'Ks Kh 2s'), {}));
+ok('FLOP/TURN以外は対象外', () => {
+  assert.deepEqual(dc('As 5s', '9h 9d', 'Ks 7s'), {});
+  assert.deepEqual(dc('As 5s', '9h 9d', 'Ks 7s 2h 3c 4d'), {});
+});
+ok('TURNでも判定する(4枚フラッシュ)', () => { const r = dc('As 5s', '9h 9d', 'Ks 7s 2h Jd'); assert.equal(r[0].type, 'FD'); });
+ok('ボードだけのフラッシュドローは対象外', () => assert.deepEqual(dc('Ah 2d', '9h 9d', 'Ks 7s 2s Js'), {}));
+ok('すでにストレートなら対象外', () => assert.deepEqual(dc('9h 8d', 'Kc Kd', '7s 6c 5h'), {}));
+ok('3人: 全員を上回る時だけ', () => {
+  const r = drawChances({ 0: cards('As 5s'), 1: cards('9h 9d'), 2: cards('Kh Qh') }, [0, 1, 2], cards('Ks 7s 2h'));
+  assert.equal(r[0].type, 'FD'); assert.equal(r[1], undefined);
+});
+ok('FD+OESDが重なる → モンスタードロー', () => {
+  const r = dc('9s 8s', 'Kd Kc', 'Ks 7s 6d');
+  assert.equal(r[0].type, 'MONSTER'); assert.equal(r[0].label, 'モンスタードロー！');
+  assert.equal(r[0].outs, 14); // スペード9枚 + 5,Tの非スペード6枚 = 15 から、相手がフルハウスになる6♠ を除いた14枚
+});
+ok('FD+ガットショットも モンスタードロー', () => { const r = dc('9s Ts', 'Kd Kc', 'Ks 7s 6d'); assert.equal(r[0].type, 'MONSTER'); });
+ok('片方しか勝てなければ モンスターにならない', () => { const r = dc('As 5s', '9h 9d', 'Ks 7s 2h'); assert.equal(r[0].type, 'FD'); });
+
+// --- ダブルベリーバスター（通常形・変則形）とモンスタードローの重点テスト ---
+const sd = (str) => straightDrawInfo(cards(str));
+ok('DBB 通常形 97653 → 4と8', () => { const r = sd('9h 7d 6c 5s 3h'); assert.equal(r.type, 'DBB'); assert.deepEqual(r.outs, [4, 8]); });
+ok('DBB 変則形 ボード9832+65 → 4と7', () => { const r = sd('6h 5d 9c 8s 3h 2d'); assert.equal(r.type, 'DBB'); assert.deepEqual(r.outs, [4, 7]); });
+ok('DBB 変則形 ボード9832+65 (別の席順でも同じ)', () => { const r = sd('9c 8s 3h 2d 6h 5d'); assert.equal(r.type, 'DBB'); });
+ok('DBB 通常形 ほかの並び: 10 8 7 6 4 → 5と9', () => { const r = sd('Th 8d 7c 6s 4h'); assert.equal(r.type, 'DBB'); assert.deepEqual(r.outs, [5, 9]); });
+ok('A 3 4 6 7 は 5 だけ(3-7)なのでGSSD', () => { const r = sd('Ah 3d 4c 6s 7h'); assert.equal(r.type, 'GSSD'); assert.deepEqual(r.outs, [5]); });
+ok('OESD ではなく DBB: 4,5,7,8 は 6 のみ=GSSD', () => { const r = sd('4h 5d 7c 8s'); assert.equal(r.type, 'GSSD'); assert.deepEqual(r.outs, [6]); });
+ok('OESD 5678 → 4と9', () => { const r = sd('5h 6d 7c 8s'); assert.equal(r.type, 'OESD'); assert.deepEqual(r.outs, [4, 9]); });
+ok('OESD A低: 2345 → Aと6', () => { const r = sd('2h 3d 4c 5s'); assert.equal(r.type, 'OESD'); assert.deepEqual(r.outs, [6, 14]); });
+ok('OESD 高い側: TJQK → 9とA', () => { const r = sd('Th Jd Qc Ks'); assert.equal(r.type, 'OESD'); assert.deepEqual(r.outs, [9, 14]); });
+ok('ペアが混ざっても同じ判定(9 7 7 6 5 3)', () => { const r = sd('9h 7d 7c 6s 5h 3d'); assert.equal(r.type, 'DBB'); });
+ok('ストレート完成済みはドローなし', () => assert.equal(sd('9h 8d 7c 6s 5h'), null));
+ok('完成札なし(3枚以下のつながり)はドローなし', () => assert.equal(sd('Kh 9d 5c 2s'), null));
+
+// ゲーム全体でのDBB表示
+ok('FLOPで DBB 通常形(ボード9 7 3、手札6 5)', () => {
+  const r = dc('6h 5d', 'Ac Ad', '9s 7c 3h');
+  assert.equal(r[0].type, 'DBB'); assert.equal(r[0].label, 'ダブルベリーチャンス！'); assert.equal(r[0].outs, 8);
+});
+ok('TURNで DBB 変則形(ボード9832、手札65)', () => {
+  const r = dc('6h 5d', 'Ac Ad', '9s 8c 3h 2d');
+  assert.equal(r[0].type, 'DBB'); assert.equal(r[0].label, 'ダブルベリーチャンス！'); assert.equal(r[0].outs, 8);
+});
+ok('ストレート完成済み(2-6)ならドローではない', () => { const r = dc('6h 5d', '8h 8d', '9s 3c 2d 4s'); assert.equal(r[0], undefined); });
+ok('モンスター: FD+DBB', () => {
+  // 手札 6♠5♠, ボード 9♠ 7♠ 3♥ → スペード4枚(6,5,9,7) + 3,5,6,7,9 のDBB
+  const r = dc('6s 5s', 'Kd Kc', '9s 7s 3h');
+  assert.equal(r[0].type, 'MONSTER'); assert.equal(r[0].label, 'モンスタードロー！');
+});
+ok('モンスター: FD+GSSD', () => { const r = dc('9s Ts', 'Kd Kc', 'Ks 7s 6d'); assert.equal(r[0].type, 'MONSTER'); });
+ok('モンスター: FD+OESD(ターン)', () => { const r = dc('9s 8s', 'Kd Kc', 'Ks 7s 6d 2h'); assert.equal(r[0].type, 'MONSTER'); });
+ok('FDだけ(ストレートドローなし)は単独表示', () => { const r = dc('As 5s', '9h 9d', 'Ks 7s 2h'); assert.equal(r[0].type, 'FD'); });
+ok('ストレートドローだけ(スート4枚なし)は単独表示', () => { const r = dc('8h 7d', 'Ac Ad', '6s 5c Kh'); assert.equal(r[0].type, 'OESD'); });
+ok('2人ともドロー: 勝てるほうだけに出る', () => {
+  // 席2(K♦K♥)がスリーカードでトップ。席0=OESD、席1=FD の両方に出る
+  const r = drawChances({ 0: cards('8h 7d'), 1: cards('As 4s'), 2: cards('Kd Kh') }, [0, 1, 2], cards('6s 5c Ks'));
+  assert.equal(r[0].type, 'OESD'); assert.equal(r[1].type, 'FD'); assert.equal(r[2], undefined);
 });
 
 console.log(`OK: ${passed} tests passed`);

@@ -260,6 +260,105 @@ export function strongestSeats(infos) {
   return seats.filter((s) => infos[s].score === best);
 }
 
+/* ---------- ドローのチャンス（FLOP/TURN） ---------- */
+
+export const DRAW_LABELS = {
+  FD: 'FDチャンス！',
+  OESD: 'OESDチャンス！',
+  GSSD: 'GSSDチャンス！',
+  DBB: 'ダブルベリーチャンス！',
+  MONSTER: 'モンスタードロー！', // FDとストレートドローが重なっている
+};
+
+// 次の1枚でストレートが完成するランク（A=1/14）。すでにストレートがある時は null
+function straightOuts(cards) {
+  const has = new Set(cards.map((c) => c.r));
+  if (has.has(14)) has.add(1);
+  const outs = new Set();
+  for (let low = 1; low <= 10; low++) {
+    const missing = [];
+    for (let r = low; r < low + 5; r++) if (!has.has(r)) missing.push(r);
+    if (missing.length === 0) return null;
+    if (missing.length === 1) outs.add(missing[0]);
+  }
+  return { has, outs };
+}
+
+// ストレートドローの種類と完成するランク。ドローがなければ null（すでにストレート／完成札なし／3種類以上は対象外）
+export function straightDrawInfo(cards) {
+  const st = straightOuts(cards);
+  if (!st || st.outs.size === 0) return null;
+  const type = straightDrawType(st.has, st.outs);
+  if (!type) return null;
+  return { type, outs: [...st.outs].map((r) => (r === 1 ? 14 : r)).sort((a, b) => a - b) };
+}
+
+// 4連続の両端が完成札ならオープンエンド、そうでなければダブルベリー（完成札が2種類のとき）
+function straightDrawType(has, outs) {
+  if (outs.size === 1) return 'GSSD';
+  if (outs.size !== 2) return null;
+  for (let low = 1; low <= 11; low++) {
+    if ([0, 1, 2, 3].every((k) => has.has(low + k)) && outs.has(low - 1) && outs.has(low + 4)) return 'OESD';
+  }
+  return 'DBB';
+}
+
+// 現在負けている人が、特定のドローを引いたら単独で勝てるか。
+// hands: { 席: [c,c] }, players: 席の配列, board: 見えているボード(3枚=FLOP / 4枚=TURN)
+// 返り値: { 席: { type, label, outs(勝てる札の枚数) } }（FDとストレートドローが重なれば type は MONSTER）（チャンスのある席だけ）
+export function drawChances(hands, players, board) {
+  const result = {};
+  if (board.length !== 3 && board.length !== 4) return result;
+  if (players.length < 2) return result;
+
+  const current = {};
+  for (const p of players) current[p] = evaluate7([...hands[p], ...board]);
+  const top = Math.max(...players.map((p) => current[p]));
+
+  const dead = new Set();
+  const key = (c) => c.r * 4 + c.s;
+  for (const p of players) for (const c of hands[p]) dead.add(key(c));
+  for (const c of board) dead.add(key(c));
+  const deck = newDeck().filter((c) => !dead.has(key(c)));
+
+  const wins = (p, extra) => {
+    const mine = evaluate7([...hands[p], ...board, extra]);
+    return players.every((q) => q === p || evaluate7([...hands[q], ...board, extra]) < mine);
+  };
+
+  for (const p of players) {
+    if (current[p] === top) continue; // 今トップなら対象外
+    const all = [...hands[p], ...board];
+    const found = {}; // type -> 勝てる札(key)の集合
+
+    // フラッシュドロー: 同じスートがちょうど4枚で、ハンドのカードを1枚以上使っている
+    for (let s = 0; s < 4; s++) {
+      const same = all.filter((c) => c.s === s);
+      if (same.length === 4 && hands[p].some((c) => c.s === s)) {
+        const w = deck.filter((c) => c.s === s && wins(p, c)).map(key);
+        if (w.length) found.FD = new Set(w);
+      }
+    }
+    // ストレートドロー
+    const st = straightOuts(all);
+    if (st && st.outs.size > 0) {
+      const type = straightDrawType(st.has, st.outs);
+      if (type) {
+        const isOut = (c) => st.outs.has(c.r) || (c.r === 14 && st.outs.has(1));
+        const w = deck.filter((c) => isOut(c) && wins(p, c)).map(key);
+        if (w.length) found[type] = new Set(w);
+      }
+    }
+    const types = Object.keys(found);
+    if (!types.length) continue;
+    // 複数のドローが重なる(FD＋ストレートドロー)ならモンスタードロー。勝てる札は重複なしで数える
+    const type = types.length >= 2 ? 'MONSTER' : types[0];
+    const outs = new Set(types.flatMap((t) => [...found[t]])).size;
+    result[p] = { type, label: DRAW_LABELS[type], outs };
+  }
+  return result;
+}
+
 /* ---------- 豪華ハンド（AK・AQ・TT以上のペア） ---------- */
 
 export function isPremium(hand) {

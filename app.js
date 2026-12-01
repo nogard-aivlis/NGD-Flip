@@ -1,6 +1,6 @@
 import {
   SEATS, initialState, advance, buttonKind, visibleBoardCount, darkSeats,
-  clampName, isPremium, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
+  clampName, isPremium, drawChances, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
 } from './logic.js';
 import { cardSVG, backSVG, emptyCardSVG, CROWN_SVG, DEFS_SVG } from './cards.js';
 
@@ -32,6 +32,8 @@ document.body.insertAdjacentHTML('afterbegin', DEFS_SVG); // カードのグラ�
 // 勝者席の演出: 放射状の光（ゆっくり回転）＋キラキラ
 const CORNERS = ['tl','tr','bl','br'].map(k => `<i class="fx fx-corner c-${k}"></i>`).join('');
 const WIN_FX = CORNERS + '<i class="fx fx-rays"></i>' + ['k1','k2','k3','k4','k5'].map(k => `<i class="fx fx-spark ${k}"></i>`).join('');
+
+const CHANCE_FX = '<i class="fx fx-rays"></i>';
 
 let state = load();
 let confettiShown = state.winners.length > 0; // 保存済みの勝者表示（再読み込み）では紙吹雪を出さない
@@ -77,17 +79,21 @@ function visibleSeats() {
 const BTN_LABEL = { START: 'START', NEXT: 'NEXT →', RESET: 'RESET', PLAYOFF: 'PLAY OFF →' };
 
 // 今見えているカードでの役。めくり演出中は、まだ開いていない最後の1枚を数えない
-let analysis = { infos: {}, leaders: [] };
+let analysis = { infos: {}, leaders: [], chances: {} };
 function computeAnalysis() {
   const infos = {};
+  let chances = {};
   if (state.phase !== 'init') {
     const open = visibleBoardCount(state.phase) - (holding ? 1 : 0);
     const board = state.board.slice(0, Math.max(0, open));
     for (const i of state.players) {
       if (state.hands[i]) infos[i] = analyze([...state.hands[i], ...board]);
     }
+    // ドローのチャンス（FLOP/TURN）。見えているカードだけで判定する（まだ出ていない札は使わない）
+    const playing = state.players.filter((i) => state.hands[i]);
+    chances = drawChances(state.hands, playing, board);
   }
-  analysis = { infos, leaders: strongestSeats(infos) };
+  analysis = { infos, leaders: strongestSeats(infos), chances };
 }
 
 function renderSeat(i) {
@@ -99,7 +105,8 @@ function renderSeat(i) {
   const dark = darkSeats(state).includes(i);
   const hand = state.hands[i];
   // 豪華背景: PRE FLOP〜TURNの間だけ（RIVERで通常に戻り、勝者が豪華背景＋WINになる）
-  const premium = inGame && !dark && state.phase !== 'river' && state.players.includes(i) && isPremium(hand);
+  const chance = inGame && !dark && !isWin ? analysis.chances[i] : null;
+  const premium = !chance && inGame && !dark && state.phase !== 'river' && state.players.includes(i) && isPremium(hand);
   const showHand = hand && (inGame ? state.players.includes(i) : isWin);
 
   const info = inGame && !dark && hand ? analysis.infos[i] : null;
@@ -112,10 +119,12 @@ function renderSeat(i) {
       showHand ? hand.map((c, k) => cardSVG(c, '', !!(info && info.madeHole[k]))).join('') : emptyCardSVG() + emptyCardSVG()
     }${isWin ? '<div class="win-badge">WIN</div>' : ''}</div>`;
     if (info) inner += `<div class="hand-name">${esc(info.name)}</div>`;
+    if (chance) inner += `<div class="chance-label">${esc(chance.label)}</div>`;
   }
   if (isWin) inner = WIN_FX + inner;
+  else if (chance) inner = CHANCE_FX + inner;
   else if (premium) inner = CORNERS + inner;
-  return `<div class="seat${isWin ? ' win' : ''}${premium ? ' premium' : ''}${dark ? ' dark' : ''}" data-seat="${i}">${inner}</div>`;
+  return `<div class="seat${isWin ? ' win' : ''}${chance ? ' chance' : ''}${chance && chance.type === 'MONSTER' ? ' monster' : ''}${premium ? ' premium' : ''}${dark ? ' dark' : ''}" data-seat="${i}">${inner}</div>`;
 }
 
 // 勝者が決まった瞬間に金の粒を1回だけ降らせる

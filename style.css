@@ -105,7 +105,7 @@ html, body {
 }
 
 /* 勝者 */
-.seat.win, .seat.premium { overflow: hidden; }
+.seat.win, .seat.premium, .seat.chance { overflow: hidden; }
 /* 勝者: 金色 */
 .seat.win {
   background: linear-gradient(135deg, #fff77a 0%, #f1ea2e 45%, #e9cf2c 100%);
@@ -258,3 +258,34 @@ html, body {
 #confetti i:last-child  { background-size: 140% auto; transform: scaleX(-1); animation: confetti-fall2 3s cubic-bezier(.3,.1,.6,1) .25s forwards; }
 @keyframes confetti-fall  { to { transform: translateY(200%); } }
 @keyframes confetti-fall2 { from { transform: scaleX(-1) translateY(0); } to { transform: scaleX(-1) translateY(200%); } }
+
+/* ---- ドローのチャンス: 青い背景＋放射状の光＋ラベル ---- */
+.seat.chance {
+  background: linear-gradient(135deg, #b9dcff 0%, #7db6f5 50%, #5a9be6 100%);
+  border-color: #2860b4;
+  box-shadow: inset 0 0 0 3px #5b95e0, inset 0 0 0 6px #22559f, 0 2px 0 rgba(0,0,0,.25);
+}
+.seat.chance > :not(.fx) { position: relative; z-index: 1; }
+.seat.chance .hand { padding: 0 5px; }
+.seat.chance .fx-rays { filter: hue-rotate(195deg) brightness(1.9) saturate(.7); opacity: .8; }
+.seat .chance-label {
+  flex: none; height: 20px; line-height: 20px; text-align: center; white-space: nowrap; overflow: hidden;
+  font-size: min(14px, 7.6cqw); font-weight: 900; letter-spacing: .02em; color: #fff;
+  text-shadow: 0 0 3px #0b2f6b, 0 1px 2px #0b2f6b, 0 0 6px #0b2f6b;
+  animation: chance-pulse 1.1s ease-in-out infinite;
+}
+#app.narrow .seat .chance-label { height: 26px; line-height: 26px; font-size: min(19px, 7.6cqw); }
+@keyframes chance-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .seat .chance-label { animation: none; } }
+
+/* ---- モンスタードロー: 虹色の背景（ゆっくり流れる） ---- */
+.seat.monster {
+  background: linear-gradient(120deg, #ff8a95, #ffbf80, #fff080, #8fe89c, #80d0ff, #a898ff, #ff8ad8, #ff8a95);
+  background-size: 200% 200%; animation: rainbow-flow 6s linear infinite;
+  border-color: #7a4cc4;
+  box-shadow: inset 0 0 0 3px #d98bff, inset 0 0 0 6px #6b3fb0, 0 2px 0 rgba(0,0,0,.25);
+}
+.seat.monster .fx-rays { filter: brightness(2.2) saturate(.15); opacity: .55; }
+.seat.monster .chance-label { text-shadow: 0 0 3px #3b1478, 0 1px 2px #3b1478, 0 0 6px #3b1478; }
+@keyframes rainbow-flow { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+@media (prefers-reduced-motion: reduce) { .seat.monster { animation: none; } }
