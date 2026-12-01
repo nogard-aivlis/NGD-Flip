@@ -171,8 +171,8 @@ export function advance(state, rng, limit = SEATS) {
       // 勝者だけで新しいゲーム（負けた人は players から外れ、画面で暗転）
       return deal(state, state.winners, rng);
     case 'RESET':
-      // 初期状態へ。勝者のWIN表示とハンドは残す
-      return { ...state, phase: 'init', board: [], players: [] };
+      // 初期状態へ。WIN表示とハンドも消し、全員着席した直後と同じ状態にする（着席は残す）
+      return toInit(state);
     default:
       return state;
   }

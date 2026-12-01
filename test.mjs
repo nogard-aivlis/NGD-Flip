@@ -108,7 +108,7 @@ ok('配られたカードは全て別', () => {
   assert.equal(all.length, 23);
   assert.equal(new Set(all.map((c) => c.r * 10 + c.s)).size, 23);
 });
-ok('勝者1人→RESET→初期状態(WIN保持)', () => {
+ok('勝者1人→RESET→着席直後の状態(WIN・ハンド消去)', () => {
   let s = seatUp(2);
   // 勝者が1人になる状態を作る
   for (;;) {
@@ -120,8 +120,11 @@ ok('勝者1人→RESET→初期状態(WIN保持)', () => {
   const w = s.winners.slice();
   s = advance(s);
   assert.equal(s.phase, 'init');
-  assert.deepEqual(s.winners, w);
+  assert.ok(w.length === 1);
+  assert.deepEqual(s.winners, []);
+  assert.ok(s.hands.every((h) => h === null));
   assert.deepEqual(s.board, []);
+  assert.equal(s.seats.filter(Boolean).length, 2); // 着席は残る
   // 着席変更でWIN消去
   s = clearWin(s);
   assert.deepEqual(s.winners, []);
@@ -159,7 +162,7 @@ ok('引き分け→PLAY OFF→勝者のみで再開・敗者は暗転', () => {
   q = advance(q);
   assert.equal(q.phase, 'init');
   assert.deepEqual(darkSeats(q), []);
-  assert.equal(q.winners.length, 1);
+  assert.equal(q.winners.length, 0);
 });
 ok('ゲームを止める→初期状態', () => {
   let s = advance(seatUp(4));

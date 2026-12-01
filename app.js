@@ -307,7 +307,25 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && view) cl
 /* ---------- 操作 ---------- */
 $gear.addEventListener('click', () => openModal({ kind: 'menu' }));
 
+// RESET だけは長押しで実行（誤タップ防止）。他のボタンは通常のタップ
+const RESET_HOLD_MS = 700;
+let resetTimer = null;
+let suppressClick = false; // 長押しで実行した直後の指離しで click が発火し、次の START が走るのを防ぐ
+function cancelResetHold() { clearTimeout(resetTimer); resetTimer = null; $btn.classList.remove('pressing'); }
+$btn.addEventListener('pointerdown', () => {
+  suppressClick = false;
+  if ($btn.dataset.kind !== 'RESET' || holding) return;
+  $btn.classList.add('pressing');
+  resetTimer = setTimeout(() => { cancelResetHold(); suppressClick = true; doAdvance(); }, RESET_HOLD_MS);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => $btn.addEventListener(ev, cancelResetHold));
+$btn.addEventListener('contextmenu', (e) => e.preventDefault());
 $btn.addEventListener('click', () => {
+  if (suppressClick) { suppressClick = false; return; }
+  if ($btn.dataset.kind !== 'RESET') doAdvance();
+});
+
+function doAdvance() {
   const shown = visibleSeats();
   if ((holding && state.phase === 'river') || !buttonKind(state, shown)) return;
   const prev = state.phase;
@@ -319,7 +337,7 @@ $btn.addEventListener('click', () => {
   const fromTop = reveal === 'river'
     && hasFlushOrSFDraw(next.hands, next.players.filter((i) => next.hands[i]), next.board.slice(0, 4));
   setState(next, { reveal, fromTop });
-});
+}
 
 $seats.addEventListener('click', (e) => {
   if (state.phase !== 'init') return;

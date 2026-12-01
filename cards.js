@@ -46,7 +46,7 @@ ${hl ? '' : `<rect x="8" y="8" width="84" height="124" rx="6" fill="none" stroke
 export function backSVG(extraClass = '') {
   return `<svg class="card ${extraClass}" viewBox="0 0 100 140" aria-label="裏">
 <g clip-path="url(#bkclip)"><image href="img/cardback.webp" x="1.5" y="1.5" width="97" height="137" preserveAspectRatio="xMidYMid slice"/></g>
-<rect x="1.5" y="1.5" width="97" height="137" rx="10" fill="none" stroke="#f3e7d6" stroke-opacity=".8" stroke-width="2.4"/>
+<rect x="1.5" y="1.5" width="97" height="137" rx="10" fill="none" stroke="#f3e7d6" stroke-opacity=".8" stroke-width="${extraClass === 'cover' ? 3 : 2.4}"/>
 </svg>`;
 }
 
