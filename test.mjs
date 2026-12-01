@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   newDeck, shuffle, evaluate7, eval5, categoryOf, findWinners, initialState,
   advance, buttonKind, visibleBoardCount, darkSeats, clampName, clearWin, toInit,
-  isPremium, analyze, drawChances, straightDrawInfo, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
+  isPremium, analyze, drawChances, straightDrawInfo, hasFlushOrSFDraw, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
 } from './logic.js';
 
 // "As Kh 7d 7c 2s" のような文字列からカードを作る（S=0 H=1 D=2 C=3）
@@ -487,5 +487,15 @@ ok('SFにならない重なり(8♦/K♦はフラッシュで勝つだけ)はSFD
 ok('SFのほかにも勝てる札があればSFDではない(通常のモンスター)', () => {
   const r = dc('9s 8s', 'Kd Kc', 'Ks 7s 6d'); assert.equal(r[0].type, 'MONSTER');
 });
+
+// --- フラッシュ系ドローの有無（RIVERを上からめくるか） ---
+const fd = (hs, board) => hasFlushOrSFDraw(Object.fromEntries(hs.map((h, i) => [i, cards(h)])), hs.map((_, i) => i), cards(board));
+ok('フラッシュドローがいる', () => assert.equal(fd(['As 5s', '9h 9d'], 'Ks 7s 2h Jd'), true));
+ok('誰もいない', () => assert.equal(fd(['As 5h', '9h 9d'], 'Ks 7s 2h Jd'), false));
+ok('スート1枚+ボード3枚でもフラッシュドロー', () => assert.equal(fd(['As 5h', '9h 9d'], 'Ks 7s 2s Jd'), true));
+ok('ボードだけの4枚スートは対象外(ハンドに無い)', () => assert.equal(fd(['Ah 5h', '9h 9d'], 'Ks 7s 2s Js'), false));
+ok('フラッシュ完成済み+ストフラ目(8♠7♠, 6♠5♠K♠2♦)は対象', () => assert.equal(fd(['8s 7s', 'Ah Ad'], '6s 5s Ks 2d'), true));
+ok('フラッシュ完成済みでストフラ目なしは対象外', () => assert.equal(fd(['As 9s', 'Ah Ad'], 'Ks 7s 2s 3d'), false));
+ok('ストレートドローだけ(スートばらばら)は対象外', () => assert.equal(fd(['8h 7d', 'Ac Ad'], '6s 5c Kh 2d'), false));
 
 console.log(`OK: ${passed} tests passed`);

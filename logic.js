@@ -380,6 +380,29 @@ export function drawChances(hands, players, board) {
   return result;
 }
 
+/* ---------- フラッシュ系のドローがいるか（RIVERのめくり方を変えるため） ---------- */
+
+// 誰か1人でも、フラッシュドロー（同スート4枚）か、ストレートフラッシュドロー（同スートの4枚が5連続の枠に収まる。
+// フラッシュ完成済みでストフラ目がある場合を含む）を持っているか。ハンドのカードを1枚以上使っている場合だけ数える。
+// 勝てるかどうかは関係なく、「リバーのスート次第で結果が変わる人がいるか」を見る。
+export function hasFlushOrSFDraw(hands, players, board) {
+  for (const p of players) {
+    const hand = hands[p];
+    if (!hand) continue;
+    const all = [...hand, ...board];
+    for (let s = 0; s < 4; s++) {
+      if (!hand.some((c) => c.s === s)) continue;
+      const suited = all.filter((c) => c.s === s);
+      if (suited.length === 4) return true;
+      if (suited.length >= 5) {
+        const st = straightOuts(suited);
+        if (st && st.outs.size > 0) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /* ---------- 豪華ハンド（AK・AQ・TT以上のペア） ---------- */
 
 export function isPremium(hand) {

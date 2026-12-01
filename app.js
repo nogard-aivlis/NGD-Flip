@@ -1,6 +1,6 @@
 import {
   SEATS, initialState, advance, buttonKind, visibleBoardCount, darkSeats,
-  clampName, isPremium, drawChances, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
+  clampName, isPremium, drawChances, hasFlushOrSFDraw, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
 } from './logic.js';
 import { cardSVG, backSVG, emptyCardSVG, CROWN_SVG, DEFS_SVG } from './cards.js';
 
@@ -38,19 +38,26 @@ const CHANCE_FX = '<i class="fx fx-rays"></i>';
 let state = load();
 let confettiShown = state.winners.length > 0; // 保存済みの勝者表示（再読み込み）では紙吹雪を出さない
 // めくり演出の状態（保存しない）
-let pendingReveal = null; // 今回の描画でめくり演出を付けるボードの位置(3=TURN, 4=RIVER)
-let holding = false;      // TURN/RIVERのめくり演出中。開き切るまで、新しいカードを役の判定や勝者表示に使わない
+let pendingReveal = null; // 今回の描画でめくり演出を付ける street ('flop' | 'turn' | 'river')
+let revealFromTop = false; // RIVERを上からめくる(フラッシュ系ドローがいる時)。通常は下から
+let holding = false;      // めくり演出中。開き切るまで、新しいカードを役の判定や勝者表示に使わない
+let holdCount = 0;        // 演出中に数えない(まだ開き切っていない)ボードのカード枚数
 let holdTimer = null;
-const REVEAL_MS = 1900;
+// 演出の長さ(ms)。FLOP=左から1枚ずつ襖のように計2秒 / TURN=斜め / RIVER=斜めの半分の速さ(2倍の時間)
+const REVEAL_MS = { flop: 2050, turn: 1900, river: 3700 };
+const HOLD_COUNT = { flop: 3, turn: 1, river: 1 };
 
 function setState(next, opts = {}) {
   clearTimeout(holdTimer);
   holding = false;
   pendingReveal = opts.reveal ?? null;
-  if (pendingReveal === 3 || pendingReveal === 4) {
+  revealFromTop = !!opts.fromTop;
+  holdCount = 0;
+  if (pendingReveal) {
     // 先に結果を見せない：カードが開き切ってから役・王冠・勝者を切り替える
     holding = true;
-    holdTimer = setTimeout(() => { holding = false; render(); }, REVEAL_MS);
+    holdCount = HOLD_COUNT[pendingReveal];
+    holdTimer = setTimeout(() => { holding = false; holdCount = 0; render(); }, REVEAL_MS[pendingReveal]);
   }
   state = next; save(); render();
   pendingReveal = null; // 以降の再描画（折りたたみ切替など）では演出を繰り返さない
@@ -84,7 +91,7 @@ function computeAnalysis() {
   const infos = {};
   let chances = {};
   if (state.phase !== 'init') {
-    const open = visibleBoardCount(state.phase) - (holding ? 1 : 0);
+    const open = visibleBoardCount(state.phase) - (holding ? holdCount : 0);
     const board = state.board.slice(0, Math.max(0, open));
     for (const i of state.players) {
       if (state.hands[i]) infos[i] = analyze([...state.hands[i], ...board]);
@@ -149,8 +156,14 @@ function render() {
   const open = visibleBoardCount(state.phase);
   $board.innerHTML = Array.from({ length: 5 }, (_, k) => {
     if (!(k < open && state.board[k])) return backSVG();
-    if (k === pendingReveal) { // 裏向きの上に表を重ね、角から斜めに表を出す
+    if (pendingReveal === 'flop' && k < 3) { // 左から1枚ずつ、襖のように裏が右へ開いて表が見えてくる
+      return `<div class="fusuma" style="--d:${(k * 2 / 3).toFixed(3)}s">${cardSVG(state.board[k], 'face')}${backSVG('cover')}</div>`;
+    }
+    if (pendingReveal === 'turn' && k === 3) { // 裏向きの上に表を重ね、角から斜めに表を出す
       return `<div class="squeeze">${backSVG()}${cardSVG(state.board[k], 'face')}</div>`;
+    }
+    if (pendingReveal === 'river' && k === 4) { // 下から。フラッシュ系ドローがいる時は上から＋灰色
+      return `<div class="squeeze river ${revealFromTop ? 'from-top gray' : 'from-bottom'}">${backSVG()}${cardSVG(state.board[k], 'face')}</div>`;
     }
     return cardSVG(state.board[k]);
   }).join('');
@@ -299,8 +312,13 @@ $btn.addEventListener('click', () => {
   if ((holding && state.phase === 'river') || !buttonKind(state, shown)) return;
   const prev = state.phase;
   const next = advance(state, undefined, shown);
-  const reveal = next.phase === 'turn' && prev === 'flop' ? 3 : next.phase === 'river' && prev === 'turn' ? 4 : null;
-  setState(next, { reveal });
+  const reveal = next.phase === 'flop' && prev === 'preflop' ? 'flop'
+    : next.phase === 'turn' && prev === 'flop' ? 'turn'
+    : next.phase === 'river' && prev === 'turn' ? 'river' : null;
+  // RIVER: 見えている4枚の時点でフラッシュ／ストフラのドローがいれば、スートが分かる色を隠して上からめくる
+  const fromTop = reveal === 'river'
+    && hasFlushOrSFDraw(next.hands, next.players.filter((i) => next.hands[i]), next.board.slice(0, 4));
+  setState(next, { reveal, fromTop });
 });
 
 $seats.addEventListener('click', (e) => {

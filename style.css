@@ -234,7 +234,25 @@ html, body {
   from { clip-path: polygon(100% 0, 100% 0, 100% 0); }
   to   { clip-path: polygon(100% 0, -105% 0, 100% 210%); }
 }
-@media (prefers-reduced-motion: reduce) { .squeeze .face { animation-duration: .01s; } }
+
+/* ---- RIVER: 速さは半分(3.6秒)。ふつうは下から、フラッシュ系ドローがいる時は上から(数字とスートは灰色) ---- */
+.squeeze.river .face { animation-duration: 3.6s; animation-timing-function: cubic-bezier(.45, .05, .35, 1); }
+.squeeze.river.from-bottom .face { animation-name: reveal-up; }
+.squeeze.river.from-top .face { animation-name: reveal-down; }
+.squeeze.river.gray .face { animation: reveal-down 3.6s cubic-bezier(.45, .05, .35, 1) forwards, gray-off 3.6s linear forwards; }
+@keyframes gray-off { 0%, 92% { filter: grayscale(1) contrast(1.05); } 100% { filter: none; } }
+@keyframes reveal-up   { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes reveal-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* ---- FLOP: 左から順に1枚ずつ、襖が右へ開くように表が見えてくる（3枚で計2秒） ---- */
+.fusuma { position: relative; overflow: hidden; border-radius: 10% / 7.2%; }
+.fusuma .card { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fusuma .card.cover { animation: fusuma-open .667s cubic-bezier(.5, .05, .4, 1) var(--d, 0s) both; }
+@keyframes fusuma-open { from { transform: translateX(0); } to { transform: translateX(102%); } }
+@media (prefers-reduced-motion: reduce) {
+  .squeeze .face, .squeeze.river .face { animation-duration: .01s; }
+  .fusuma .card.cover { animation-duration: .01s; animation-delay: 0s; }
+}
 
 /* 金色の枠の内側に収める */
 .seat.win .hand, .seat.premium .hand { padding: 0 5px; }
