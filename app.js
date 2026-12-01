@@ -44,7 +44,7 @@ let holding = false;      // めくり演出中。開き切るまで、新しい
 let holdCount = 0;        // 演出中に数えない(まだ開き切っていない)ボードのカード枚数
 let holdTimer = null;
 // 演出の長さ(ms)。FLOP=左から1枚ずつ襖のように計2秒 / TURN=斜め / RIVER=斜めの半分の速さ(2倍の時間)
-const REVEAL_MS = { flop: 2050, turn: 1900, river: 3700 };
+const REVEAL_MS = { flop: 2050, turn: 3700, river: 6000 };
 const HOLD_COUNT = { flop: 3, turn: 1, river: 1 };
 
 function setState(next, opts = {}) {
