@@ -1,0 +1,167 @@
+:root {
+  --felt: #5a1424;      /* ワインレッド */
+  --felt-dark: #44101c;
+  --street-gap: 12px;   /* ターン・リバーの前の余白 */
+  --seat-bg: #e4e4e4;
+  --seat-edge: #8c8c8c;
+  --ink: #222;
+  --gap: 8px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--felt);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+#app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px)
+           calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 10px);
+}
+
+/* ---- 上部（歯車） ---- */
+#top { display: flex; justify-content: flex-end; height: 34px; flex: none; }
+#gear {
+  width: 38px; height: 34px; padding: 0; border: 0; background: none; cursor: pointer;
+  color: #c9a9b0; display: grid; place-items: center;
+}
+#gear svg { width: 32px; height: 32px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+
+/* ---- 席 ---- */
+#seats {
+  flex: 1 1 0; min-height: 0;
+  display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--cols), 1fr);
+  gap: var(--gap);
+}
+/* 展開時など横に広い画面：9席(3x3)。折りたたみ時の縦長画面：4席(2x2) */
+#app { --cols: 3; }
+#app.narrow { --cols: 2; }
+
+.seat {
+  position: relative; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 3px 5px 6px;
+  background: var(--seat-bg);
+  border: 2px solid var(--seat-edge);
+  border-radius: 14px;
+  box-shadow: 0 2px 0 rgba(0,0,0,.25);
+  transition: filter .3s, opacity .3s, background .3s;
+}
+.seat .name {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK JP", monospace;
+  font-size: 17px; line-height: 22px; height: 22px; flex: none;
+  text-align: center; white-space: nowrap; overflow: hidden;
+  font-weight: 600;
+}
+.seat .hand {
+  flex: 1 1 0; min-height: 0; margin: 2px 0 4px; position: relative;
+  display: flex; justify-content: center; align-items: center; gap: 3px;
+  container-type: size;
+}
+/* 2枚を寄せて、席に収まる最大サイズで表示 */
+.seat .hand .card {
+  flex: none; width: auto; aspect-ratio: 5 / 7;
+  height: min(100cqh, calc((100cqw - 3px) / 2 * 1.4));
+}
+
+/* 未参加 */
+.seat.empty { background: rgba(255,255,255,.12); border-style: dashed; border-color: rgba(255,255,255,.5); box-shadow: none; cursor: pointer; }
+.seat.empty .join { margin: auto; font-size: 20px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+/* 参加状態（初期状態） */
+.seat .body-init { flex: 1; display: flex; align-items: center; justify-content: center; }
+.seat .remove {
+  width: 40px; height: 40px; border-radius: 50%; border: 2px solid #999; background: #fff; color: #b33;
+  font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; padding: 0;
+}
+
+/* 勝者 */
+.seat.win {
+  background: #f1ee3a;
+  border-color: #b79b1b;
+  box-shadow: inset 0 0 0 3px #e6c93a, inset 0 0 0 6px #8a7612, 0 2px 0 rgba(0,0,0,.25);
+}
+.seat .win-badge {
+  position: absolute; left: 0; right: 0; bottom: 4%;
+  text-align: center; font-weight: 900; font-size: 26px; letter-spacing: 1px;
+  color: #e5161d; -webkit-text-stroke: 1.5px #fff; paint-order: stroke fill;
+  text-shadow: 0 2px 2px rgba(0,0,0,.35);
+  pointer-events: none;
+}
+
+/* 暗転（プレイヤー決定戦で外れた人） */
+.seat.dark { filter: brightness(.35) saturate(.6); }
+
+/* ---- ボード ---- */
+#board {
+  flex: none; display: flex; justify-content: center; gap: 6px;
+  /* 高さは画面幅いっぱいか、画面の高さの22%の小さい方 */
+  height: min(22dvh, calc((100vw - 20px - 24px - 2 * var(--street-gap)) / 5 * 1.4));
+}
+#board .card { flex: none; height: 100%; width: auto; aspect-ratio: 5 / 7; }
+/* フロップ(左3枚)／ターン(4枚目)／リバー(5枚目)を少し離す */
+#board .card:nth-child(4), #board .card:nth-child(5) { margin-left: var(--street-gap); }
+
+.card { display: block; }
+
+/* ---- 進行ボタン ---- */
+#main-btn {
+  flex: none; align-self: center; width: 62%; height: 58px;
+  font-size: 24px; font-weight: 500; letter-spacing: .5px;
+  background: #efefef; color: #000; border: 2px solid #555; border-radius: 12px;
+  box-shadow: 0 3px 0 rgba(0,0,0,.3); cursor: pointer;
+}
+#main-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+#main-btn[hidden] { display: block; visibility: hidden; }
+
+#app.narrow .seat .name { font-size: 20px; line-height: 26px; height: 26px; }
+#app.narrow .seat .win-badge { font-size: 34px; }
+#app.narrow .seat .remove { width: 52px; height: 52px; font-size: 28px; }
+
+/* ---- ダイアログ ---- */
+#modal {
+  position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.55);
+  display: grid; place-items: center; padding: 16px;
+}
+#modal[hidden] { display: none; }
+.panel {
+  width: min(420px, 100%); max-height: 78dvh; display: flex; flex-direction: column;
+  background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.4); overflow: hidden;
+}
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 8px 10px 18px; font-size: 18px; font-weight: 700; background: #f0f0f0; border-bottom: 1px solid #ccc;
+}
+.panel-head .close { width: 44px; height: 40px; border: 0; background: none; font-size: 26px; color: #555; cursor: pointer; }
+.list { overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.item {
+  min-height: 52px; padding: 8px 14px; font-size: 18px; text-align: left; color: #111;
+  border: 1.5px solid #bbb; border-radius: 10px; background: #fafafa; cursor: pointer;
+  font-family: inherit;
+}
+.item:active { background: #e8e8e8; }
+.item:disabled { opacity: .4; cursor: default; }
+.item.accent { background: #e4f1dc; border-color: #5c9b45; font-weight: 700; }
+.item.danger { background: #fbe4e2; border-color: #c0443d; color: #a3231c; font-weight: 700; }
+.form, .confirm { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.confirm p { margin: 4px 0 8px; font-size: 18px; line-height: 1.5; text-align: center; word-break: break-all; }
+.row { display: flex; gap: 10px; }
+.row .item { flex: 1; text-align: center; }
+#name-input {
+  width: 100%; height: 52px; padding: 0 12px; font-size: 22px; border: 2px solid #5c9b45; border-radius: 10px;
+  font-family: ui-monospace, Menlo, Consolas, "Noto Sans Mono CJK JP", monospace; user-select: text; -webkit-user-select: text;
+}
+.error { min-height: 20px; color: #c0443d; font-size: 14px; }
+.empty-note { padding: 24px 8px; text-align: center; color: #777; }

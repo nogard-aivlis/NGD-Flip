@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#5a1424"/>
+<g transform="translate(256 262) scale(0.86)">
+  <g transform="rotate(-13) translate(-118 -118)">
+    <rect width="150" height="212" rx="18" fill="#fff" stroke="#444" stroke-width="5"/>
+    <text x="75" y="92" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="84" fill="#1a1a1a">A</text>
+    <g transform="translate(35 112) scale(.8)" fill="#1a1a1a"><path d="M50 6C86 38 94 60 78 74C66 84 54 78 50 68C52 80 56 88 64 94H36C44 88 48 80 50 68C46 78 34 84 22 74C6 60 14 38 50 6Z"/></g>
+  </g>
+  <g transform="rotate(13) translate(-32 -112)">
+    <rect width="150" height="212" rx="18" fill="#fff" stroke="#444" stroke-width="5"/>
+    <text x="75" y="92" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="84" fill="#d4262c">A</text>
+    <g transform="translate(35 112) scale(.8)" fill="#d4262c"><path d="M50 92C8 58 4 34 20 20C33 9 46 16 50 28C54 16 67 9 80 20C96 34 92 58 50 92Z"/></g>
+  </g>
+</g></svg>

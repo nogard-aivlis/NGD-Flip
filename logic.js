@@ -1,0 +1,266 @@
+// SSFlip ゲームロジック（画面に依存しない純粋な処理）
+// カード: { r: 2..14 (11=J,12=Q,13=K,14=A), s: 0..3 (0=♠ 1=♥ 2=♦ 3=♣) }
+
+export const SEATS = 9;
+export const PHASES = ['init', 'preflop', 'flop', 'turn', 'river'];
+
+/* ---------- 乱数・デッキ ---------- */
+
+// 偏りのない 0..n-1 の乱数（rejection sampling）
+function randInt(n, rng) {
+  if (rng) return Math.floor(rng() * n);
+  const limit = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  let x;
+  do {
+    crypto.getRandomValues(buf);
+    x = buf[0];
+  } while (x >= limit);
+  return x % n;
+}
+
+export function newDeck() {
+  const d = [];
+  for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) d.push({ r, s });
+  return d;
+}
+
+export function shuffle(deck, rng) {
+  const a = deck.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randInt(i + 1, rng);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ---------- 役の判定 ---------- */
+
+// 役カテゴリ
+export const HAND_NAMES = [
+  'ハイカード', 'ワンペア', 'ツーペア', 'スリーカード', 'ストレート',
+  'フラッシュ', 'フルハウス', 'フォーカード', 'ストレートフラッシュ',
+];
+
+const BASE = 15;
+
+// 5枚の強さを1つの数値にする（大きいほど強い）
+export function eval5(cards) {
+  const ranks = cards.map((c) => c.r).sort((a, b) => b - a);
+  const isFlush = cards.every((c) => c.s === cards[0].s);
+
+  // ストレート判定（A-2-3-4-5 のホイールも含む）
+  let straightHigh = 0;
+  const uniq = [...new Set(ranks)];
+  if (uniq.length === 5) {
+    if (uniq[0] - uniq[4] === 4) straightHigh = uniq[0];
+    else if (uniq[0] === 14 && uniq[1] === 5 && uniq[4] === 2) straightHigh = 5;
+  }
+
+  // 同じランクの枚数でグループ化（枚数→ランクの降順）
+  const counts = new Map();
+  for (const r of ranks) counts.set(r, (counts.get(r) || 0) + 1);
+  const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const shape = groups.map((g) => g[1]).join('');
+  const tb = groups.map((g) => g[0]); // タイブレーク用
+
+  let cat;
+  let tiebreak = tb;
+  if (straightHigh && isFlush) { cat = 8; tiebreak = [straightHigh]; }
+  else if (shape === '41') cat = 7;
+  else if (shape === '32') cat = 6;
+  else if (isFlush) cat = 5;
+  else if (straightHigh) { cat = 4; tiebreak = [straightHigh]; }
+  else if (shape === '311') cat = 3;
+  else if (shape === '221') cat = 2;
+  else if (shape === '2111') cat = 1;
+  else cat = 0;
+
+  let score = cat;
+  for (let i = 0; i < 5; i++) score = score * BASE + (tiebreak[i] || 0);
+  return score;
+}
+
+export function categoryOf(score) {
+  return Math.floor(score / Math.pow(BASE, 5));
+}
+
+// 7枚（ホール2枚＋ボード5枚）から最強の5枚を選んだ時の強さ
+export function evaluate7(cards) {
+  let best = -1;
+  const n = cards.length;
+  for (let a = 0; a < n - 4; a++)
+    for (let b = a + 1; b < n - 3; b++)
+      for (let c = b + 1; c < n - 2; c++)
+        for (let d = c + 1; d < n - 1; d++)
+          for (let e = d + 1; e < n; e++) {
+            const v = eval5([cards[a], cards[b], cards[c], cards[d], cards[e]]);
+            if (v > best) best = v;
+          }
+  return best;
+}
+
+// 勝者（同点は全員）の席番号を返す
+export function findWinners(players, hands, board) {
+  let best = -1;
+  let winners = [];
+  for (const seat of players) {
+    const v = evaluate7([...hands[seat], ...board]);
+    if (v > best) { best = v; winners = [seat]; }
+    else if (v === best) winners.push(seat);
+  }
+  return winners;
+}
+
+/* ---------- ゲーム状態 ---------- */
+
+export function initialState() {
+  return {
+    phase: 'init',
+    names: [],                      // 名前一覧（保存される）
+    seats: Array(SEATS).fill(null), // 着席中の名前 or null
+    hands: Array(SEATS).fill(null), // [card, card] or null
+    board: [],                      // 5枚（開示は phase で決まる）
+    players: [],                    // 今のゲームの参加席
+    winners: [],                    // WIN表示中の席
+  };
+}
+
+// limit: 画面に出ている席数（折りたたみ時は4）。それより後ろの席は参加扱いにしない
+export function seatedIndexes(state, limit = SEATS) {
+  return state.seats.map((n, i) => (n && i < limit ? i : -1)).filter((i) => i >= 0);
+}
+
+export function visibleBoardCount(phase) {
+  return { init: 0, preflop: 0, flop: 3, turn: 4, river: 5 }[phase];
+}
+
+// 進行ボタンの種類。null の時はボタンを出さない
+export function buttonKind(state, limit = SEATS) {
+  switch (state.phase) {
+    case 'init': return seatedIndexes(state, limit).length >= 2 ? 'START' : null;
+    case 'preflop':
+    case 'flop':
+    case 'turn': return 'NEXT';
+    case 'river': return state.winners.length >= 2 ? 'PLAYOFF' : 'RESET';
+  }
+}
+
+// 指定した席を参加者として、新しくハンドとボードを配る
+function deal(state, players, rng) {
+  const deck = shuffle(newDeck(), rng);
+  const hands = Array(SEATS).fill(null);
+  let k = 0;
+  for (const seat of players) hands[seat] = [deck[k++], deck[k++]];
+  const board = deck.slice(k, k + 5);
+  return { ...state, phase: 'preflop', hands, board, players: players.slice(), winners: [] };
+}
+
+// 進行ボタンを押した時の状態遷移
+export function advance(state, rng, limit = SEATS) {
+  switch (buttonKind(state, limit)) {
+    case 'START':
+      return deal(state, seatedIndexes(state, limit), rng);
+    case 'NEXT': {
+      const phase = PHASES[PHASES.indexOf(state.phase) + 1];
+      const next = { ...state, phase };
+      if (phase === 'river') next.winners = findWinners(state.players, state.hands, state.board);
+      return next;
+    }
+    case 'PLAYOFF':
+      // 勝者だけで新しいゲーム（負けた人は players から外れ、画面で暗転）
+      return deal(state, state.winners, rng);
+    case 'RESET':
+      // 初期状態へ。勝者のWIN表示とハンドは残す
+      return { ...state, phase: 'init', board: [], players: [] };
+    default:
+      return state;
+  }
+}
+
+// 勝者表示を消す（プレイヤー削除・変更・次のゲーム開始時）
+export function clearWin(state) {
+  if (state.phase !== 'init') return state; // ゲーム中は着席変更できない
+  return { ...state, winners: [], hands: Array(SEATS).fill(null) };
+}
+
+// 初期状態へ戻す（ゲームを止める・全員未着席など）
+export function toInit(state) {
+  return { ...state, phase: 'init', hands: Array(SEATS).fill(null), board: [], players: [], winners: [] };
+}
+
+// 暗転する席（プレイヤー決定戦で外れた人）
+export function darkSeats(state) {
+  if (state.phase === 'init') return [];
+  return seatedIndexes(state).filter((i) => !state.players.includes(i));
+}
+
+/* ---------- 名前の幅制限（全角4文字／半角8文字） ---------- */
+
+export const NAME_MAX_WIDTH = 8;
+
+function charWidth(ch) {
+  const c = ch.codePointAt(0);
+  // 半角: ASCII・半角カナ
+  if (c <= 0x7e || (c >= 0xff61 && c <= 0xff9f)) return 1;
+  return 2;
+}
+
+// 幅が超えた部分は切り捨てる（入力中は trim=false で前後の空白を残す）
+export function clampName(name, trim = true) {
+  let w = 0;
+  let out = '';
+  for (const ch of trim ? name.trim() : name) {
+    const cw = charWidth(ch);
+    if (w + cw > NAME_MAX_WIDTH) break;
+    w += cw;
+    out += ch;
+  }
+  return out;
+}
+
+/* ---------- 名前一覧 ---------- */
+
+const byName = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const sortNames = (names) => names.slice().sort((a, b) => a.localeCompare(b, 'ja') || byName(a, b));
+
+// 全ての名前（昇順）
+export function allNames(state) {
+  return sortNames(state.names);
+}
+
+// 着席していない名前だけ（昇順）
+export function selectableNames(state) {
+  const seated = new Set(state.seats.filter(Boolean));
+  return sortNames(state.names.filter((n) => !seated.has(n)));
+}
+
+// 名前を一覧に追加（同名は追加しない）
+export function addName(names, name) {
+  return names.includes(name) ? names : [...names, name];
+}
+
+// 席に座らせる。座れない時は null を返す（同名がすでに着席中）
+export function seatPlayer(state, seat, name) {
+  if (state.seats.includes(name)) return null;
+  const seats = state.seats.slice();
+  seats[seat] = name;
+  return { ...clearWin(state), seats, names: addName(state.names, name) };
+}
+
+// 席を空ける
+export function unseat(state, seat) {
+  const seats = state.seats.slice();
+  seats[seat] = null;
+  return { ...clearWin(state), seats };
+}
+
+// 全シートを未着席に（ゲーム中なら初期状態へ）
+export function unseatAll(state) {
+  return { ...toInit(state), seats: Array(SEATS).fill(null) };
+}
+
+// 名前を一覧から消す（着席中の席はそのまま）
+export function removeName(state, name) {
+  return { ...state, names: state.names.filter((n) => n !== name) };
+}
