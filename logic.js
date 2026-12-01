@@ -195,6 +195,80 @@ export function darkSeats(state) {
   return seatedIndexes(state).filter((i) => !state.players.includes(i));
 }
 
+/* ---------- 役の解析（役名・役を作っているカード・最強判定） ---------- */
+
+// 5枚未満（PRE FLOP のハンド2枚だけ）の強さ。ストレート・フラッシュは無い
+function partialScore(cards) {
+  const counts = new Map();
+  for (const c of cards) counts.set(c.r, (counts.get(c.r) || 0) + 1);
+  const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+  const top = groups[0][1];
+  const pairs = groups.filter((g) => g[1] === 2).length;
+  const cat = top === 4 ? 7 : top === 3 ? 3 : pairs >= 2 ? 2 : pairs === 1 ? 1 : 0;
+  let score = cat;
+  for (let i = 0; i < 5; i++) score = score * BASE + (groups[i] ? groups[i][0] : 0);
+  return score;
+}
+
+// cards の先頭 holeCount 枚がハンド、残りがボード。
+// 返り値: { score, cat, name, madeHole: [bool, bool] }
+//   madeHole … そのハンドのカードが「役そのもの」を作っているか（キッカーは含まない）
+export function analyze(cards, holeCount = 2) {
+  const n = cards.length;
+  let best = { score: -1, idx: null, holeUsed: -1 };
+  if (n >= 5) {
+    for (let a = 0; a < n - 4; a++)
+      for (let b = a + 1; b < n - 3; b++)
+        for (let c = b + 1; c < n - 2; c++)
+          for (let d = c + 1; d < n - 1; d++)
+            for (let e = d + 1; e < n; e++) {
+              const idx = [a, b, c, d, e];
+              const score = eval5(idx.map((i) => cards[i]));
+              const holeUsed = idx.filter((i) => i < holeCount).length;
+              // 同じ強さなら、ハンドのカードを多く使う組み方を採用する
+              if (score > best.score || (score === best.score && holeUsed > best.holeUsed)) {
+                best = { score, idx, holeUsed };
+              }
+            }
+  } else {
+    best = { score: partialScore(cards), idx: cards.map((_, i) => i), holeUsed: holeCount };
+  }
+
+  const cat = categoryOf(best.score);
+  const combo = best.idx.map((i) => cards[i]);
+  const rankCount = new Map();
+  for (const c of combo) rankCount.set(c.r, (rankCount.get(c.r) || 0) + 1);
+
+  let made;
+  if (cat === 0) made = [];                                   // ハイカード: 強調なし
+  else if (cat === 4 || cat === 5 || cat === 6 || cat === 8) made = best.idx; // 5枚全部
+  else made = best.idx.filter((i) => rankCount.get(cards[i].r) >= 2);        // ペア・スリー・フォー
+
+  return {
+    score: best.score,
+    cat,
+    name: HAND_NAMES[cat],
+    madeHole: [made.includes(0), made.includes(1)],
+  };
+}
+
+// 一番強い人（同じ強さなら全員）。infos は { 席番号: analyze の結果 }
+export function strongestSeats(infos) {
+  const seats = Object.keys(infos).map(Number);
+  if (!seats.length) return [];
+  const best = Math.max(...seats.map((s) => infos[s].score));
+  return seats.filter((s) => infos[s].score === best);
+}
+
+/* ---------- 豪華ハンド（AK・AQ・TT以上のペア） ---------- */
+
+export function isPremium(hand) {
+  if (!hand) return false;
+  const [a, b] = [hand[0].r, hand[1].r].sort((x, y) => y - x);
+  if (a === b) return a >= 10;                 // TT, JJ, QQ, KK, AA
+  return a === 14 && (b === 13 || b === 12);   // AK, AQ（スートは問わない）
+}
+
 /* ---------- 名前の幅制限（全角4文字／半角8文字） ---------- */
 
 export const NAME_MAX_WIDTH = 8;

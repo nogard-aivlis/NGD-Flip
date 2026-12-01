@@ -1,8 +1,8 @@
 import {
   SEATS, initialState, advance, buttonKind, visibleBoardCount, darkSeats,
-  clampName, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
+  clampName, isPremium, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
 } from './logic.js';
-import { cardSVG, backSVG, emptyCardSVG } from './cards.js';
+import { cardSVG, backSVG, emptyCardSVG, CROWN_SVG, DEFS_SVG } from './cards.js';
 
 const NARROW_SEATS = 4;
 const STORE_KEY = 'ngdflip.state.v1';
@@ -27,8 +27,32 @@ function save() {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できなくても動かす */ }
 }
 
+document.body.insertAdjacentHTML('afterbegin', DEFS_SVG); // カードのグラデーション定義
+
+// 勝者席の演出: 放射状の光（ゆっくり回転）＋キラキラ
+const CORNERS = ['tl','tr','bl','br'].map(k => `<i class="fx fx-corner c-${k}"></i>`).join('');
+const WIN_FX = CORNERS + '<i class="fx fx-rays"></i>' + ['k1','k2','k3','k4','k5'].map(k => `<i class="fx fx-spark ${k}"></i>`).join('');
+
 let state = load();
-function setState(next) { state = next; save(); render(); }
+let confettiShown = state.winners.length > 0; // 保存済みの勝者表示（再読み込み）では紙吹雪を出さない
+// めくり演出の状態（保存しない）
+let pendingReveal = null; // 今回の描画でめくり演出を付けるボードの位置(3=TURN, 4=RIVER)
+let holding = false;      // TURN/RIVERのめくり演出中。開き切るまで、新しいカードを役の判定や勝者表示に使わない
+let holdTimer = null;
+const REVEAL_MS = 1900;
+
+function setState(next, opts = {}) {
+  clearTimeout(holdTimer);
+  holding = false;
+  pendingReveal = opts.reveal ?? null;
+  if (pendingReveal === 3 || pendingReveal === 4) {
+    // 先に結果を見せない：カードが開き切ってから役・王冠・勝者を切り替える
+    holding = true;
+    holdTimer = setTimeout(() => { holding = false; render(); }, REVEAL_MS);
+  }
+  state = next; save(); render();
+  pendingReveal = null; // 以降の再描画（折りたたみ切替など）では演出を繰り返さない
+}
 
 /* ---------- 描画 ---------- */
 const $app = document.getElementById('app');
@@ -52,37 +76,78 @@ function visibleSeats() {
 
 const BTN_LABEL = { START: 'START', NEXT: 'NEXT →', RESET: 'RESET', PLAYOFF: 'PLAY OFF →' };
 
+// 今見えているカードでの役。めくり演出中は、まだ開いていない最後の1枚を数えない
+let analysis = { infos: {}, leaders: [] };
+function computeAnalysis() {
+  const infos = {};
+  if (state.phase !== 'init') {
+    const open = visibleBoardCount(state.phase) - (holding ? 1 : 0);
+    const board = state.board.slice(0, Math.max(0, open));
+    for (const i of state.players) {
+      if (state.hands[i]) infos[i] = analyze([...state.hands[i], ...board]);
+    }
+  }
+  analysis = { infos, leaders: strongestSeats(infos) };
+}
+
 function renderSeat(i) {
   const name = state.seats[i];
   if (!name) return `<div class="seat empty" data-seat="${i}"><span class="join">参加</span></div>`;
 
   const inGame = state.phase !== 'init';
-  const isWin = state.winners.includes(i);
+  const isWin = !holding && state.winners.includes(i);
   const dark = darkSeats(state).includes(i);
   const hand = state.hands[i];
+  // 豪華背景: PRE FLOP〜TURNの間だけ（RIVERで通常に戻り、勝者が豪華背景＋WINになる）
+  const premium = inGame && !dark && state.phase !== 'river' && state.players.includes(i) && isPremium(hand);
   const showHand = hand && (inGame ? state.players.includes(i) : isWin);
 
-  let inner = `<div class="name">${esc(name)}</div>`;
+  const info = inGame && !dark && hand ? analysis.infos[i] : null;
+  const crown = info && analysis.leaders.includes(i);
+  let inner = `<div class="name"><span>${esc(name)}</span>${crown ? CROWN_SVG : ''}</div>`;
   if (!inGame && !showHand) {
     inner += `<div class="body-init"><button class="remove" data-remove="${i}" aria-label="削除">×</button></div>`;
   } else {
     inner += `<div class="hand">${
-      showHand ? hand.map((c) => cardSVG(c)).join('') : emptyCardSVG() + emptyCardSVG()
+      showHand ? hand.map((c, k) => cardSVG(c, '', !!(info && info.madeHole[k]))).join('') : emptyCardSVG() + emptyCardSVG()
     }${isWin ? '<div class="win-badge">WIN</div>' : ''}</div>`;
+    if (info) inner += `<div class="hand-name">${esc(info.name)}</div>`;
   }
-  return `<div class="seat${isWin ? ' win' : ''}${dark ? ' dark' : ''}" data-seat="${i}">${inner}</div>`;
+  if (isWin) inner = WIN_FX + inner;
+  else if (premium) inner = CORNERS + inner;
+  return `<div class="seat${isWin ? ' win' : ''}${premium ? ' premium' : ''}${dark ? ' dark' : ''}" data-seat="${i}">${inner}</div>`;
+}
+
+// 勝者が決まった瞬間に金の粒を1回だけ降らせる
+function playConfetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.getElementById('confetti')?.remove();
+  const el = document.createElement('div');
+  el.id = 'confetti';
+  el.innerHTML = '<i></i><i></i>';
+  el.lastChild.addEventListener('animationend', () => el.remove());
+  document.body.appendChild(el);
 }
 
 function render() {
   const shown = visibleSeats();
+  if (state.winners.length === 0) confettiShown = false;
+  else if (!holding && !confettiShown) { confettiShown = true; playConfetti(); }
+  computeAnalysis();
   $app.classList.toggle('narrow', shown === NARROW_SEATS);
   $seats.innerHTML = Array.from({ length: shown }, (_, i) => renderSeat(i)).join('');
 
   const open = visibleBoardCount(state.phase);
-  $board.innerHTML = Array.from({ length: 5 }, (_, k) =>
-    (k < open && state.board[k]) ? cardSVG(state.board[k]) : backSVG()).join('');
+  $board.innerHTML = Array.from({ length: 5 }, (_, k) => {
+    if (!(k < open && state.board[k])) return backSVG();
+    if (k === pendingReveal) { // 裏向きの上に表を重ね、角から斜めに表を出す
+      return `<div class="squeeze">${backSVG()}${cardSVG(state.board[k], 'face')}</div>`;
+    }
+    return cardSVG(state.board[k]);
+  }).join('');
 
-  const kind = buttonKind(state, shown);
+  // めくり演出中は勝者が1人か引き分けかが分かってしまうので、ボタンも待たせる
+  const kind = holding && state.phase === 'river' ? null : buttonKind(state, shown);
   $btn.hidden = !kind;
   $btn.textContent = kind ? BTN_LABEL[kind] : '';
   $btn.dataset.kind = kind || '';
@@ -222,8 +287,11 @@ $gear.addEventListener('click', () => openModal({ kind: 'menu' }));
 
 $btn.addEventListener('click', () => {
   const shown = visibleSeats();
-  if (!buttonKind(state, shown)) return;
-  setState(advance(state, undefined, shown));
+  if ((holding && state.phase === 'river') || !buttonKind(state, shown)) return;
+  const prev = state.phase;
+  const next = advance(state, undefined, shown);
+  const reveal = next.phase === 'turn' && prev === 'flop' ? 3 : next.phase === 'river' && prev === 'turn' ? 4 : null;
+  setState(next, { reveal });
 });
 
 $seats.addEventListener('click', (e) => {

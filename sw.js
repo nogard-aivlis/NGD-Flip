@@ -1,8 +1,8 @@
 // オフライン対応。キャッシュを先に返し、裏で最新を取りに行く（更新は次回起動時に反映）
-const CACHE = 'ngd-flip-v1';
+const CACHE = 'ngd-flip-v17';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'logic.js', 'cards.js',
-  'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+  'manifest.webmanifest', 'fonts/abril-fatface-400.woff2', 'img/btn.webp', 'img/confetti.webp', 'img/corner-gold.webp', 'img/corner-green.webp', 'img/rays.webp', 'img/spark-big.webp', 'img/spark-small.webp', 'img/crown.webp', 'img/bg.webp', 'img/cardback.webp', 'img/btn-pressed.webp', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 

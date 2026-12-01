@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   newDeck, shuffle, evaluate7, eval5, categoryOf, findWinners, initialState,
   advance, buttonKind, visibleBoardCount, darkSeats, clampName, clearWin, toInit,
-  seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
+  isPremium, analyze, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
 } from './logic.js';
 
 // "As Kh 7d 7c 2s" のような文字列からカードを作る（S=0 H=1 D=2 C=3）
@@ -238,5 +238,145 @@ ok('着席変更でWIN表示が消える', () => {
   assert.deepEqual(s.winners, []);
 });
 ok('入力中の幅制限は空白を保持', () => assert.equal(clampName('a ', false), 'a '));
+
+// --- 豪華ハンド ---
+ok('豪華: AK・AQ・TT以上', () => {
+  for (const h of ['As Kh', 'Ac Kc', 'Qd Ah', 'Ts Td', 'Jh Jc', 'Qs Qd', 'Kh Kd', 'Ah Ad']) assert.ok(isPremium(cards(h)), h);
+});
+ok('豪華でない: AJ・KQ・99・A2・72', () => {
+  for (const h of ['As Jh', 'Ks Qs', '9s 9d', 'Ah 2h', '7s 2d', 'Ah Th', 'Kd Qh']) assert.ok(!isPremium(cards(h)), h);
+});
+
+// --- 役の解析 ---
+const an = (hole, board = '') => analyze(cards(hole + ' ' + board).filter(Boolean));
+ok('ポケットペア(PRE FLOP): 役はワンペアで両方強調', () => {
+  const r = an('7h 7d');
+  assert.equal(r.name, 'ワンペア'); assert.deepEqual(r.madeHole, [true, true]);
+});
+ok('PRE FLOP のハイカード: 強調なし', () => {
+  const r = an('Ah Kd');
+  assert.equal(r.name, 'ハイカード'); assert.deepEqual(r.madeHole, [false, false]);
+});
+ok('ボードとペア: 絡んだカードだけ強調、キッカーは強調しない', () => {
+  const r = an('Ah Kd', 'As 7c 2h');
+  assert.equal(r.name, 'ワンペア'); assert.deepEqual(r.madeHole, [true, false]);
+});
+ok('ボードだけの役: ハンドは強調しない', () => {
+  const r = an('Ah 3d', '9s 9c 2h 7d 5c');
+  assert.equal(r.name, 'ワンペア'); assert.deepEqual(r.madeHole, [false, false]);
+});
+ok('ツーペア: 両方のハンドが絡む', () => {
+  const r = an('Ah Kd', 'As Kc 2h');
+  assert.equal(r.name, 'ツーペア'); assert.deepEqual(r.madeHole, [true, true]);
+});
+ok('スリーカード', () => {
+  const r = an('9h 9d', '9s Kc 2h');
+  assert.equal(r.name, 'スリーカード'); assert.deepEqual(r.madeHole, [true, true]);
+});
+ok('ストレート: 使っているハンドを強調', () => {
+  const r = an('9h 8d', '7s 6c 5h Kd 2c');
+  assert.equal(r.name, 'ストレート'); assert.deepEqual(r.madeHole, [true, true]);
+});
+ok('ストレート: 使っていないハンドは強調しない', () => {
+  const r = an('Kh 2d', '9s 8c 7h 6d 5c');
+  assert.equal(r.name, 'ストレート'); assert.deepEqual(r.madeHole, [false, false]);
+});
+ok('フラッシュ: 使っているハンドだけ強調', () => {
+  const r = an('Ah 2c', 'Kh 9h 5h 3h Qd');
+  assert.equal(r.name, 'フラッシュ'); assert.deepEqual(r.madeHole, [true, false]);
+});
+ok('フルハウス・フォーカード', () => {
+  assert.equal(an('9h 9d', '9s 5c 5h').name, 'フルハウス');
+  const q = an('9h 9d', '9s 9c 5h');
+  assert.equal(q.name, 'フォーカード'); assert.deepEqual(q.madeHole, [true, true]);
+});
+ok('ホイール(A-5)のストレート', () => {
+  const r = an('Ah 2d', '3s 4c 5h Kd Qc');
+  assert.equal(r.name, 'ストレート'); assert.deepEqual(r.madeHole, [true, true]);
+});
+ok('analyze の強さは evaluate7 と一致(ランダム2000件)', () => {
+  let seed = 777;
+  const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 2000; i++) {
+    const seven = shuffle(newDeck(), rng).slice(0, 7);
+    assert.equal(analyze(seven).score, evaluate7(seven));
+  }
+});
+ok('最強は同点なら全員', () => {
+  const a = analyze(cards('Ah Kd 7c 2s 3h 9d 4c'));
+  const b = analyze(cards('As Kc 7c 2s 3h 9d 4c'));
+  const c = analyze(cards('Qh Jd 7c 2s 3h 9d 4c'));
+  assert.deepEqual(strongestSeats({ 0: a, 1: b, 2: c }), [0, 1]);
+});
+
+// --- 珍しい役・境界ケース ---
+const sc = (s) => evaluate7(cards(s));
+ok('役の強さの並び: ハイカード<…<フォーカード<SF<ロイヤル', () => {
+  const chain = [
+    '2h 4d 6c 8s Th Qd Ac',  // ハイカード
+    '2h 2d 6c 8s Th Qd Ac',  // ワンペア
+    '2h 2d 6c 6s Th Qd Ac',  // ツーペア
+    '2h 2d 2c 8s Th Qd Ac',  // スリーカード
+    '2h 3d 4c 5s 6h Qd Ac',  // ストレート(6ハイ)
+    '2h 4h 6h 8h Th Qd Ac',  // フラッシュ
+    '2h 2d 2c 8s 8h Qd Ac',  // フルハウス
+    '2h 2d 2c 2s 8h Qd Ac',  // フォーカード
+    '2h 3h 4h 5h 6h Qd Ac',  // ストレートフラッシュ(6ハイ)
+    'Ah Kh Qh Jh Th 2d 3c',  // ロイヤルフラッシュ
+  ].map(sc);
+  for (let i = 0; i < chain.length - 1; i++) assert.ok(chain[i] < chain[i + 1], `index ${i}`);
+});
+ok('ロイヤル > Kハイ SF > … > スチールホイール(A-5) > フォーカード', () => {
+  const royal = sc('Ah Kh Qh Jh Th 2d 3c'), kHigh = sc('Kh Qh Jh Th 9h 2d 3c');
+  const wheel = sc('Ah 2h 3h 4h 5h Kd Qc'), six = sc('2h 3h 4h 5h 6h Kd Qc');
+  const quadsA = sc('Ah Ad Ac As Kh Qd Jc');
+  assert.ok(royal > kHigh && kHigh > six && six > wheel && wheel > quadsA);
+  assert.equal(categoryOf(wheel), 8);
+});
+ok('6枚同スートの中に隠れたSF(9-5)は、Aハイのフラッシュより強い', () => {
+  const r = sc('Ah 9h 8h 7h 6h 5h 2c');
+  assert.equal(categoryOf(r), 8);
+});
+ok('フラッシュとストレートが別のカードで同居 → フラッシュ', () => {
+  assert.equal(cat7('Ah Kh Jh 9h 7h Td Qc'), 5);
+});
+ok('ストレートの6枚連続は上の5枚を採用', () => {
+  assert.equal(sc('2h 3d 4c 5s 6h 7d Kc'), sc('3h 4d 5c 6s 7h 2d Kc')); // どちらも7ハイ
+  assert.ok(sc('3h 4d 5c 6s 7h 2d Kc') > sc('Ah 2d 3c 4s 5h 6d Kc'));    // 7ハイ > 6ハイ
+  assert.ok(sc('Ah 2d 3c 4s 5h 6d Kc') > sc('Ah 2d 3c 4s 5h 9d Kc'));    // 6ハイ > ホイール
+});
+ok('ブロードウェイ(A-K-Q-J-T)はストレートの最上位、回り込みは不可', () => {
+  assert.ok(sc('Ah Kd Qc Js Th 2d 3c') > sc('Kh Qd Jc Ts 9h 2d 3c'));
+  assert.equal(cat7('Qh Kd Ac 2s 3h 9d 8c'), 0);   // Q-K-A-2-3 は成立しない
+  assert.equal(cat7('Kh Ad 2c 3s 4h 9d 8c'), 0);   // K-A-2-3-4 も成立しない
+});
+ok('3ペアの時の添え札は、3組目のペアか残りの単独札のうち強い方', () => {
+  assert.ok(sc('Kh Kd Qh Qd Jh Jd Ac') > sc('Kh Kd Qh Qd Jh Jd 2c')); // 添え札A > J
+  assert.equal(sc('Kh Kd Qh Qd Jh Jd 2c'), sc('Kh Kd Qh Qd Jc 2s 3d')); // 添え札どちらもJ
+});
+ok('フルハウス: スリーカード2組は強い方をトリップスに、添え札は無関係', () => {
+  assert.equal(sc('9h 9d 9c 5h 5d 5c Ah'), sc('9s 9d 9c 5h 5d Ac Kh'));
+  assert.ok(sc('9h 9d 9c 5h 5d 5c Ah') > sc('8h 8d 8c Ah Ad 5c 3h'));
+});
+ok('フォーカードのキッカー', () => {
+  assert.ok(sc('Ah Ad Ac As Kh 2d 3c') > sc('Ah Ad Ac As Qh 2d 3c'));
+  assert.equal(sc('Ah Ad Ac As Kh 2d 3c'), sc('Ah Ad Ac As Kd Qd Jc'));  // 添え札は最強の1枚だけ
+});
+ok('フラッシュ: 6枚同スートは上位5枚、5枚目で勝負', () => {
+  assert.ok(sc('Ah Kh Qh Jh 9h 2d 3c') > sc('Ah Kh Qh Jh 8h 2d 3c'));
+  assert.equal(sc('Ah Kh Qh Jh 9h 2h 3c'), sc('Ah Kh Qh Jh 9h 2d 3c')); // 6枚目の2hは使わない
+});
+ok('ロイヤルフラッシュ: ハンド2枚とも役の構成札', () => {
+  const r = analyze(cards('Ah Kh Qh Jh Th 2c 3d'));
+  assert.equal(r.name, 'ストレートフラッシュ'); assert.deepEqual(r.madeHole, [true, true]);
+});
+ok('フォーカードに使わない添え札のハンドは強調しない', () => {
+  const r = analyze(cards('Ah Kd As Ac Ad 2c 3d'));
+  assert.equal(r.name, 'フォーカード'); assert.deepEqual(r.madeHole, [true, false]);
+});
+ok('ストレートフラッシュ: 使うハンドだけ強調', () => {
+  const r = analyze(cards('5h 2c 9h 8h 7h 6h Kd'));
+  assert.equal(r.name, 'ストレートフラッシュ'); assert.deepEqual(r.madeHole, [true, false]);
+});
 
 console.log(`OK: ${passed} tests passed`);

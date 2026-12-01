@@ -14,3 +14,6 @@
 ## 更新
 ファイルを差し替えて push するだけ。端末側は次回起動時に新しい版へ切り替わる
 （古い版が出る時は一度閉じて開き直す）。
+
+## フォント
+カードの数字・ボタン文字・WIN は Abril Fatface（SIL Open Font License 1.1）を `fonts/` に同梱しています（オフラインでも同じ見た目）。ライセンス全文は `fonts/LICENSE-AbrilFatface.txt`。

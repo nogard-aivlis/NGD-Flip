@@ -1,8 +1,17 @@
+@font-face {
+  font-family: 'Abril Fatface';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('fonts/abril-fatface-400.woff2') format('woff2');
+}
+
 :root {
+  --serif: 'Abril Fatface', Georgia, 'Times New Roman', serif;
   --felt: #5a1424;      /* ワインレッド */
   --felt-dark: #44101c;
   --street-gap: 12px;   /* ターン・リバーの前の余白 */
-  --seat-bg: #e4e4e4;
+  --seat-bg: #ffffff;
   --seat-edge: #8c8c8c;
   --ink: #222;
   --gap: 8px;
@@ -13,7 +22,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--felt);
+  background: var(--felt) url('img/bg.webp') center / cover no-repeat;
   color: var(--ink);
   font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
   overscroll-behavior: none;
@@ -58,15 +67,23 @@ html, body {
   border-radius: 14px;
   box-shadow: 0 2px 0 rgba(0,0,0,.25);
   transition: filter .3s, opacity .3s, background .3s;
+  container-type: inline-size; /* 役名の文字サイズを席の幅に合わせる */
 }
 .seat .name {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Noto Sans Mono CJK JP", monospace;
   font-size: 17px; line-height: 22px; height: 22px; flex: none;
-  text-align: center; white-space: nowrap; overflow: hidden;
+  display: flex; justify-content: center; align-items: center; gap: 4px;
+  white-space: nowrap; overflow: hidden;
   font-weight: 600;
 }
+.seat .name .crown { width: 27px; height: 22px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+/* カードの下: 今できている役 */
+.seat .hand-name {
+  flex: none; height: 22px; line-height: 22px; text-align: center; white-space: nowrap; overflow: hidden;
+  font-size: min(16px, 9.4cqw); font-weight: 700; color: #3a2a1a; letter-spacing: .02em;
+}
 .seat .hand {
-  flex: 1 1 0; min-height: 0; margin: 2px 0 4px; position: relative;
+  flex: 1 1 0; min-height: 0; margin: 2px 0 1px; position: relative;
   display: flex; justify-content: center; align-items: center; gap: 3px;
   container-type: size;
 }
@@ -88,16 +105,56 @@ html, body {
 }
 
 /* 勝者 */
+.seat.win, .seat.premium { overflow: hidden; }
+/* 勝者: 金色 */
 .seat.win {
-  background: #f1ee3a;
+  background: linear-gradient(135deg, #fff77a 0%, #f1ea2e 45%, #e9cf2c 100%);
   border-color: #b79b1b;
   box-shadow: inset 0 0 0 3px #e6c93a, inset 0 0 0 6px #8a7612, 0 2px 0 rgba(0,0,0,.25);
 }
+/* プレミアハンド（AK・AQ・TT+）: 薄緑。黄色の強調カードやWINの金色と混ざらない */
+.seat.premium {
+  background: linear-gradient(135deg, #dcf7cf 0%, #bdeaa9 50%, #a6dc90 100%);
+  border-color: #4f8f3d;
+  box-shadow: inset 0 0 0 3px #7fc267, inset 0 0 0 6px #3f7a2f, 0 2px 0 rgba(0,0,0,.25);
+}
+/* ゆっくり光が流れる */
+.seat.premium::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+  transform: translateX(-120%); animation: shine 3.2s ease-in-out infinite;
+}
+@keyframes shine { 0%, 55% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .seat.premium::after { animation: none; } }
+
+/* 勝者席: 放射状の光とキラキラ（画像は黒背景→透過に変換済み） */
+.seat.win > :not(.fx) { position: relative; z-index: 1; }
+.fx { position: absolute; pointer-events: none; display: block; background: center / contain no-repeat; }
+.fx-rays {
+  left: 50%; top: 50%; width: 190%; aspect-ratio: 1; margin: 0; z-index: 0;
+  background-image: url('img/rays.webp'); opacity: .85; filter: brightness(1.7) saturate(.55);
+  transform: translate(-50%, -50%) rotate(0deg); animation: rays-spin 28s linear infinite;
+}
+@keyframes rays-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+.fx-spark { z-index: 2; width: 46%; aspect-ratio: 1; background-image: url('img/spark-big.webp'); opacity: 0; transform: scale(.2) rotate(0deg); animation: twinkle 2.6s ease-in-out infinite; }
+.fx-spark.k2, .fx-spark.k4 { background-image: url('img/spark-small.webp'); width: 34%; }
+.fx-spark.k1 { left: -8%;  top: -22%; animation-delay: 0s; }
+.fx-spark.k2 { right: 6%;  top: -8%;   animation-delay: .7s; }
+.fx-spark.k3 { right: -10%; bottom: -26%; animation-delay: 1.4s; }
+.fx-spark.k4 { left: 10%;  bottom: 4%; animation-delay: 2s; }
+.fx-spark.k5 { left: 36%;  top: 22%; width: 28%; background-image: url('img/spark-small.webp'); animation-delay: 1.1s; }
+@keyframes twinkle {
+  0%, 60%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); }
+  25% { opacity: 1; transform: scale(1) rotate(25deg); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-rays { animation: none; } .fx-spark { animation: none; opacity: .9; transform: scale(.8); } }
 .seat .win-badge {
   position: absolute; left: 0; right: 0; bottom: 4%;
-  text-align: center; font-weight: 900; font-size: 26px; letter-spacing: 1px;
-  color: #e5161d; -webkit-text-stroke: 1.5px #fff; paint-order: stroke fill;
-  text-shadow: 0 2px 2px rgba(0,0,0,.35);
+  text-align: center; font-family: var(--serif); font-weight: 400; font-size: 30px; letter-spacing: .08em;
+  /* 艶のある赤 + 白縁 */
+  background: linear-gradient(180deg, #ff6b5c 0%, #d3141b 55%, #8c0b11 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 1px rgba(0,0,0,.45));
   pointer-events: none;
 }
 
@@ -110,24 +167,27 @@ html, body {
   /* 高さは画面幅いっぱいか、画面の高さの22%の小さい方 */
   height: min(22dvh, calc((100vw - 20px - 24px - 2 * var(--street-gap)) / 5 * 1.4));
 }
-#board .card { flex: none; height: 100%; width: auto; aspect-ratio: 5 / 7; }
+#board > * { flex: none; height: 100%; width: auto; aspect-ratio: 5 / 7; }
 /* フロップ(左3枚)／ターン(4枚目)／リバー(5枚目)を少し離す */
-#board .card:nth-child(4), #board .card:nth-child(5) { margin-left: var(--street-gap); }
+#board > :nth-child(4), #board > :nth-child(5) { margin-left: var(--street-gap); }
 
 .card { display: block; }
 
 /* ---- 進行ボタン ---- */
 #main-btn {
-  flex: none; align-self: center; width: 62%; height: 58px;
-  font-size: 24px; font-weight: 500; letter-spacing: .5px;
-  background: #efefef; color: #000; border: 2px solid #555; border-radius: 12px;
-  box-shadow: 0 3px 0 rgba(0,0,0,.3); cursor: pointer;
+  flex: none; align-self: center; height: 92px; aspect-ratio: 900 / 281;
+  font-family: var(--serif); font-size: 27px; font-weight: 400; letter-spacing: .06em; font-variant-numeric: lining-nums;
+  color: #fff1c4; text-shadow: 0 1px 0 #3a0a14, 0 0 6px rgba(60,0,10,.9), 0 2px 3px rgba(0,0,0,.6);
+  background: url('img/btn.webp') center / 100% 100% no-repeat; border: 0; padding: 0 0 2px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-#main-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.3); }
+#main-btn:active { background-image: url('img/btn-pressed.webp'); transform: translateY(2px); }
 #main-btn[hidden] { display: block; visibility: hidden; }
 
 #app.narrow .seat .name { font-size: 20px; line-height: 26px; height: 26px; }
-#app.narrow .seat .win-badge { font-size: 34px; }
+#app.narrow .seat .name .crown { width: 32px; height: 26px; }
+#app.narrow .seat .hand-name { height: 28px; line-height: 28px; font-size: min(20px, 9.4cqw); }
+#app.narrow .seat .win-badge { font-size: 40px; }
 #app.narrow .seat .remove { width: 52px; height: 52px; font-size: 28px; }
 
 /* ---- ダイアログ ---- */
@@ -165,3 +225,36 @@ html, body {
 }
 .error { min-height: 20px; color: #c0443d; font-size: 14px; }
 .empty-note { padding: 24px 8px; text-align: center; color: #777; }
+
+/* ---- TURN・RIVERの斜めめくり：右上の角からじわっと表が出る ---- */
+.squeeze { position: relative; }
+.squeeze .card { position: absolute; inset: 0; width: 100%; height: 100%; }
+.squeeze .face { animation: squeeze 1.8s cubic-bezier(.45, .05, .35, 1) forwards; }
+@keyframes squeeze {
+  from { clip-path: polygon(100% 0, 100% 0, 100% 0); }
+  to   { clip-path: polygon(100% 0, -105% 0, 100% 210%); }
+}
+@media (prefers-reduced-motion: reduce) { .squeeze .face { animation-duration: .01s; } }
+
+/* 金色の枠の内側に収める */
+.seat.win .hand, .seat.premium .hand { padding: 0 5px; }
+
+/* ---- 角飾り: 勝者席=金 / プレミアハンド席=緑 ---- */
+.seat.premium > :not(.fx) { position: relative; z-index: 1; }
+.fx-corner {
+  width: clamp(26px, 20cqw, 60px); aspect-ratio: 240 / 232; z-index: 0; opacity: .95;
+  background-image: url('img/corner-green.webp');
+}
+.seat.win .fx-corner { background-image: url('img/corner-gold.webp'); }
+.fx-corner.c-tl { left: 2px;  top: 2px; }
+.fx-corner.c-tr { right: 2px; top: 2px;    transform: scaleX(-1); }
+.fx-corner.c-bl { left: 2px;  bottom: 2px; transform: scaleY(-1); }
+.fx-corner.c-br { right: 2px; bottom: 2px; transform: scale(-1, -1); }
+
+/* ---- 金の粒（勝者確定の瞬間に1回） ---- */
+#confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 50; }
+#confetti i { position: absolute; left: 0; top: -100%; width: 100%; height: 100%; background: center / cover no-repeat url('img/confetti.webp'); will-change: transform; }
+#confetti i:first-child { animation: confetti-fall 3.4s cubic-bezier(.3,.1,.6,1) forwards; }
+#confetti i:last-child  { background-size: 140% auto; transform: scaleX(-1); animation: confetti-fall2 3s cubic-bezier(.3,.1,.6,1) .25s forwards; }
+@keyframes confetti-fall  { to { transform: translateY(200%); } }
+@keyframes confetti-fall2 { from { transform: scaleX(-1) translateY(0); } to { transform: scaleX(-1) translateY(200%); } }
