@@ -411,6 +411,39 @@ export function hasFlushOrSFDraw(hands, players, board) {
   return false;
 }
 
+/* ---------- まくられない役が完成しているか（めくり演出を速くするため） ---------- */
+
+// 誰か1人が、残りの札がどう出ても（見えていない札ぜんぶを考慮して）他の誰にも負けない状態か。
+// 引き分けまでは負けとしない。board は見えているボード（3枚=FLOP / 4枚=TURN）。
+export function hasLockedLeader(hands, players, board) {
+  if (players.length < 2 || (board.length !== 3 && board.length !== 4)) return false;
+  const key = (c) => c.r * 4 + c.s;
+  const dead = new Set();
+  for (const p of players) for (const c of hands[p]) dead.add(key(c));
+  for (const c of board) dead.add(key(c));
+  const deck = newDeck().filter((c) => !dead.has(key(c)));
+  const need = 5 - board.length;
+  // 現在の最高が候補（最高が複数なら全員を調べる）
+  const now = {};
+  for (const p of players) now[p] = evaluate7([...hands[p], ...board]);
+  const top = Math.max(...players.map((p) => now[p]));
+  const alive = new Set(players.filter((p) => now[p] === top));
+  // 残りの札の全組み合わせで、候補が誰かに負けたら脱落させる
+  const check = (extra) => {
+    const full = [...board, ...extra];
+    const val = {};
+    for (const p of players) val[p] = evaluate7([...hands[p], ...full]);
+    const best = Math.max(...players.map((p) => val[p]));
+    for (const p of [...alive]) if (val[p] < best) alive.delete(p);
+  };
+  if (need === 1) {
+    for (const c of deck) { check([c]); if (!alive.size) return false; }
+  } else {
+    for (let i = 0; i < deck.length; i++) for (let j = i + 1; j < deck.length; j++) { check([deck[i], deck[j]]); if (!alive.size) return false; }
+  }
+  return alive.size > 0;
+}
+
 /* ---------- 豪華ハンド（AK・AQ・TT以上のペア） ---------- */
 
 export function isPremium(hand) {

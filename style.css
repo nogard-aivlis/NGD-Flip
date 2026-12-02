@@ -251,6 +251,9 @@ html, body {
   to   { clip-path: polygon(100% 0, -105% 0, 100% 210%); }
 }
 
+/* まくられない役が完成済み: 斜めめくりを1.5秒でめくる */
+.squeeze.fast .face { animation-duration: 1.5s; }
+
 /* ---- RIVER: ゆっくり(3/4まで5.4秒)めくり、そこから4倍速で一気に(0.45秒)。計5.85秒。ふつうは下から、フラッシュ系ドローがいる時は上から(数字とスートは灰色) ---- */
 .squeeze.river .face { animation-duration: 5.85s; animation-timing-function: linear; }
 .squeeze.river.from-bottom .face { animation-name: reveal-up; }

@@ -5,7 +5,7 @@ import { VERSION } from './version.js';
 import {
   newDeck, shuffle, evaluate7, eval5, categoryOf, findWinners, initialState,
   advance, buttonKind, visibleBoardCount, darkSeats, clampName, clearWin, toInit,
-  isPremium, analyze, drawChances, straightDrawInfo, hasFlushOrSFDraw, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
+  isPremium, analyze, drawChances, straightDrawInfo, hasFlushOrSFDraw, hasLockedLeader, strongestSeats, seatPlayer, unseat, unseatAll, removeName, allNames, selectableNames, addName,
 } from './logic.js';
 
 // "As Kh 7d 7c 2s" のような文字列からカードを作る（S=0 H=1 D=2 C=3）
@@ -524,6 +524,39 @@ ok('ボードだけの4枚スートは対象外(ハンドに無い)', () => asse
 ok('フラッシュ完成済み+ストフラ目(8♠7♠, 6♠5♠K♠2♦)は対象', () => assert.equal(fd(['8s 7s', 'Ah Ad'], '6s 5s Ks 2d'), true));
 ok('フラッシュ完成済みでストフラ目なしは対象外', () => assert.equal(fd(['As 9s', 'Ah Ad'], 'Ks 7s 2s 3d'), false));
 ok('ストレートドローだけ(スートばらばら)は対象外', () => assert.equal(fd(['8h 7d', 'Ac Ad'], '6s 5c Kh 2d'), false));
+
+// ---- まくられない役が完成しているか ----
+const ll = (hs, board) => hasLockedLeader(Object.fromEntries(hs.map((h, i) => [i, cards(h)])), hs.map((_, i) => i), cards(board));
+ok('ロック: フロップでロイヤルフラッシュ完成', () => assert.equal(ll(['Js Ts', '7c 2d'], 'As Ks Qs'), true));
+ok('ロック: フロップでAのクアッズ', () => assert.equal(ll(['As Ad', '9c 8d', 'Kh Kd'], 'Ac Ah 2d'), true));
+ok('ロック: ターンでAのクアッズ(自分がA4枚)', () => assert.equal(ll(['Ah Ad', '2c 3d'], 'As Ac Kd Kh'), true));
+ok('ロック: ターンでフルハウス(AAA KK)でも相手にクアッズ目がなければ確定', () => assert.equal(ll(['Ah 5d', '2c 3d'], 'As Ac Kd Kh'), true));
+ok('ロック: KKK AA のフルハウスは A が出ると AAA KK に逆転されうるので未確定', () => assert.equal(ll(['Kc 5d', 'Ah 3d'], 'As Ac Kd Kh'), false));
+ok('ロック: トップペアは未確定', () => assert.equal(ll(['Ah Kd', '7c 2d'], 'As 9d 3c'), false));
+ok('ロック: ターンでストレート完成でも相手にフラッシュ目があれば未確定', () => assert.equal(ll(['9c 8d', 'Ah Kh'], '7h 6h 5s 4d'), false));
+ok('ロック: 同点(ボードのロイヤル)は負けではない', () => assert.equal(ll(['2c 3d', '4c 5d'], 'As Ks Qs'), false)); // フロップではまだ決まらない
+ok('ロック: 1人だけなら false', () => assert.equal(ll(['As Ad'], 'Ac Ah 2d'), false));
+ok('ロック: 乱数検証(ロック=ランアウト全探索で一度も負けない)', () => {
+  let locked = 0;
+  for (let it = 0; it < 400; it++) {
+    const d = shuffle(newDeck()); const n = 2 + (it % 3); const hs = [];
+    for (let p = 0; p < n; p++) hs.push([d[2 * p], d[2 * p + 1]]);
+    const b = d.slice(2 * n, 2 * n + 3 + (it % 2));
+    const H = Object.fromEntries(hs.map((h, i) => [i, h])); const P = hs.map((_, i) => i);
+    if (!hasLockedLeader(H, P, b)) continue;
+    locked++;
+    const dead = new Set([...hs.flat(), ...b].map((c) => c.r * 4 + c.s));
+    const rest = newDeck().filter((c) => !dead.has(c.r * 4 + c.s));
+    for (let k = 0; k < 60; k++) {
+      const r = shuffle(rest.slice()).slice(0, 5 - b.length);
+      const v = P.map((p) => evaluate7([...H[p], ...b, ...r]));
+      const now = P.map((p) => evaluate7([...H[p], ...b]));
+      const leaders = P.filter((p) => now[p] === Math.max(...now));
+      assert.ok(leaders.some((p) => v[p] === Math.max(...v)));
+    }
+  }
+  assert.ok(locked >= 0);
+});
 
 // バージョン表記(version.js)と sw.js のキャッシュ名が一致していること
 ok('バージョン: version.js と sw.js のキャッシュ名が一致', () => {
