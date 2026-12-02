@@ -1,5 +1,7 @@
 // 実行: node test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { VERSION } from './version.js';
 import {
   newDeck, shuffle, evaluate7, eval5, categoryOf, findWinners, initialState,
   advance, buttonKind, visibleBoardCount, darkSeats, clampName, clearWin, toInit,
@@ -408,6 +410,28 @@ ok('3人: 全員を上回る時だけ', () => {
   const r = drawChances({ 0: cards('As 5s'), 1: cards('9h 9d'), 2: cards('Kh Qh') }, [0, 1, 2], cards('Ks 7s 2h'));
   assert.equal(r[0].type, 'FD'); assert.equal(r[1], undefined);
 });
+// ---- 下SDチャンス: ダブルベリー／OESDだが上のストレートは他の人に潰されている ----
+ok('下SD: ボード839J P1=75(DBB) P2=Q2 → P1は10を引くとP2が勝つので下SD', () => {
+  const r = dc('7h 5d', 'Qc 2s', '8s 3h 9d Jc');
+  assert.equal(r[0].type, 'LOWSD'); assert.equal(r[0].label, '下SDチャンス！'); assert.equal(r[0].outs, 4);
+  assert.equal(r[1], undefined); // P2 は現在トップ(Qハイ)なので対象外
+});
+ok('下SD: ボード9832 P1=76(OESD) P2=QJ → P1は下の5だけ', () => {
+  const r = dc('7h 6d', 'Qc Js', '9s 8h 3d 2c');
+  assert.equal(r[0].type, 'LOWSD'); assert.equal(r[0].outs, 4);
+});
+ok('下SD: 潰す人がいなければ従来どおり DBB / OESD', () => {
+  assert.equal(dc('7h 5d', 'Kc Ks', '8s 3h 9d Jc')[0].type, 'DBB');
+  assert.equal(dc('7h 6d', 'Ac Ad', '9s 8h 3d 2c')[0].type, 'OESD');
+});
+ok('下SD: 下側(4)が引き分けになり、上側(9)でだけ勝てる場合は下SDにしない', () => {
+  const r = drawChances({ 0: cards('2s 3d'), 1: cards('Td Qd'), 2: cards('4h 8c') }, [0, 1, 2], cards('7h 8h 6c 5c'));
+  assert.equal(r[1].type, 'OESD'); // P1(Td Qd) は 4 だとP2(4h 8c)と同じ8ハイで引き分け、9でだけ勝てる
+});
+ok('下SD: ホイール(A)が下側の完成札で、上の6は潰されている', () => {
+  const r = dc('Qh 2d', '7c 7d', '3s 4h 5d Kc');
+  assert.equal(r[0].type, 'LOWSD'); assert.equal(r[0].outs, 4);
+});
 ok('FD+OESDが重なる → モンスタードロー', () => {
   const r = dc('9s 8s', 'Kd Kc', 'Ks 7s 6d');
   assert.equal(r[0].type, 'MONSTER'); assert.equal(r[0].label, 'モンスタードロー！');
@@ -500,5 +524,14 @@ ok('ボードだけの4枚スートは対象外(ハンドに無い)', () => asse
 ok('フラッシュ完成済み+ストフラ目(8♠7♠, 6♠5♠K♠2♦)は対象', () => assert.equal(fd(['8s 7s', 'Ah Ad'], '6s 5s Ks 2d'), true));
 ok('フラッシュ完成済みでストフラ目なしは対象外', () => assert.equal(fd(['As 9s', 'Ah Ad'], 'Ks 7s 2s 3d'), false));
 ok('ストレートドローだけ(スートばらばら)は対象外', () => assert.equal(fd(['8h 7d', 'Ac Ad'], '6s 5c Kh 2d'), false));
+
+// バージョン表記(version.js)と sw.js のキャッシュ名が一致していること
+ok('バージョン: version.js と sw.js のキャッシュ名が一致', () => {
+  const m = readFileSync(new URL('./sw.js', import.meta.url), 'utf8').match(/ngd-flip-v(\d+)/);
+  assert.equal(Number(m[1]), VERSION);
+});
+ok('バージョン: sw.js のキャッシュ対象に version.js がある', () => {
+  assert.ok(readFileSync(new URL('./sw.js', import.meta.url), 'utf8').includes("'version.js'"));
+});
 
 console.log(`OK: ${passed} tests passed`);

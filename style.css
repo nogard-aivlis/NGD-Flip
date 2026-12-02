@@ -336,3 +336,6 @@ html, body {
 .seat.sfd .fx-rays { filter: brightness(1.15) saturate(1.1); opacity: .4; }
 .seat.sfd .name span, .seat.sfd .hand-name { color: #ffe9a8; text-shadow: 0 1px 2px #000; }
 .seat.sfd .chance-label { color: #ffd34d; text-shadow: 0 0 4px #ff9d00, 0 0 8px #ff7a00, 0 1px 2px #000; }
+
+/* オプション内のバージョン表記 */
+.panel .ver { margin-top: 14px; text-align: center; font-size: 13px; color: #8a7f78; letter-spacing: .04em; }

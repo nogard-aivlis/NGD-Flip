@@ -269,6 +269,7 @@ export const DRAW_LABELS = {
   DBB: 'ダブルベリーチャンス！',
   MONSTER: 'モンスタードロー！', // FDとストレートドローが重なっている
   SFD: 'ストフラドロー！', // ストレートフラッシュ(ロイヤル含む)でしか勝てない
+  LOWSD: '下SDチャンス！', // ダブルベリー／OESDだが、上側のストレートは他の人に潰されていて、下側でしか勝てない
 };
 
 // 次の1枚でストレートが完成するランク（A=1/14）。すでにストレートがある時は null
@@ -372,6 +373,13 @@ export function drawChances(hands, players, board) {
       else type = 'MONSTER'; // 勝てるのが両方を同時に完成させる札だけ
     } else {
       type = fdWin.length ? 'FD' : stType;
+    }
+    // ダブルベリー／OESDで、勝てるのが下側の完成札(ランクの小さい方)だけ → 上側は他の人に潰されている
+    if ((type === 'DBB' || type === 'OESD') && stWin.length) {
+      const rankOf = (c) => (st.outs.has(c.r) ? c.r : 1); // A は 14 か 1
+      // 上側がフラッシュ側の札で勝てる場合は「潰されている」とは言えないので、フラッシュの勝ち札も含めて見る
+      const wonRanks = new Set([...stWin, ...fdWin].filter(isStOut).map(rankOf));
+      if (wonRanks.size === 1 && [...wonRanks][0] === Math.min(...st.outs)) type = 'LOWSD';
     }
     // 勝てる札は重複なしで数える
     const outs = new Set([...fdWin, ...stWin].map(key)).size;

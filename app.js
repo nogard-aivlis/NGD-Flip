@@ -2,6 +2,7 @@ import {
   SEATS, initialState, advance, buttonKind, visibleBoardCount, darkSeats,
   clampName, nameEm, isPremium, drawChances, hasFlushOrSFDraw, analyze, strongestSeats, allNames, selectableNames, seatPlayer, unseat, unseatAll, removeName, toInit,
 } from './logic.js';
+import { VERSION } from './version.js';
 import { cardSVG, backSVG, emptyCardSVG, CROWN_SVG, DEFS_SVG } from './cards.js';
 
 const NARROW_SEATS = 4;
@@ -221,7 +222,8 @@ function renderModal() {
            ${item('unseat-all', '全シートを未着席にする')}
            ${item('open-delete', '名前一覧からの名前削除')}
            ${item('open-stop', 'ゲーム中の途中終了', state.phase === 'init' ? 'disabled' : '')}
-         </div>`);
+         </div>
+         <div class="ver">NGD-Flip v${VERSION}</div>`);
       break;
     case 'delete': {
       const names = allNames(state);
